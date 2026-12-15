@@ -58,9 +58,12 @@ find android/build -maxdepth 6 \( -name 'GodotApp*' -o -name 'build.gradle*' -o 
 # 4.8 template မှာ GodotApp ဖိုင်နေရာ/ဆိုင်ရာ (.java/.kt) ပြောင်းနိုင်လို့ ရှာပြီးမှ ရွှေ့တယ်
 GA="$(find android/build -type f \( -name 'GodotApp.java' -o -name 'GodotApp.kt' \) | head -n1 || true)"
 if [ -n "$GA" ]; then
-  EXT="${GA##*.}"
   echo "GodotApp found: $GA"
-  mv "$GA" "$NEWPKG_DIR/GodotApp.$EXT"
+  OLD_DIR="$(dirname "$GA")"
+  # GodotApp တစ်ခုတည်းမဟုတ်ဘဲ (GodotAppLauncher စတဲ့) ဒီ folder ထဲက ဖိုင်အားလုံးကို ရွှေ့ - မရွှေ့ရင် manifest က class ရှာမတွေ့လို့ ပိတ်သွားတတ်
+  for f in "$OLD_DIR"/*; do
+    [ -f "$f" ] && mv "$f" "$NEWPKG_DIR/" && echo "moved $(basename "$f")"
+  done
   find android/build/src -type d -empty -delete 2>/dev/null || true
 else
   echo "WARNING: GodotApp.java/.kt not found - skipping class move (package rename only)"

@@ -51,14 +51,26 @@ unzip -q -o "$TPL_DIR/android_source.zip" -d android/build
 cp "$TPL_DIR/version.txt" android/.build_version
 # Template ထဲက Java package "com.godot.game" ကို App ကိုယ်ပိုင် package နဲ့ အစားထိုး
 # (ဖုန်းအချို့က "game" ပါတဲ့ အမည်ကြည့်ပြီး Game လို့ ခန့်မှန်းတတ်လို့)
-mkdir -p android/build/src/main/java/com/cartoonhub/app
-mv android/build/src/main/java/com/godot/game/GodotApp.java android/build/src/main/java/com/cartoonhub/app/GodotApp.java
-rmdir android/build/src/main/java/com/godot/game android/build/src/main/java/com/godot 2>/dev/null || true
-sed -i 's/^package com\.godot\.game;/package com.cartoonhub.app;/' android/build/src/main/java/com/cartoonhub/app/GodotApp.java
-sed -i "s/namespace = 'com\.godot\.game'/namespace = 'com.cartoonhub.app'/" android/build/build.gradle
-sed -i 's/com\.godot\.game/com.cartoonhub.app/g' android/build/config.gradle
-grep -n "namespace" android/build/build.gradle
-grep -rn "com.godot.game" android/build --include=*.gradle --include=*.xml --include=*.java --include=*.kt || true
+NEWPKG_DIR=android/build/src/main/java/com/cartoonhub/app
+mkdir -p "$NEWPKG_DIR"
+echo "-- template layout (debug) --"
+find android/build -maxdepth 6 \( -name 'GodotApp*' -o -name 'build.gradle*' -o -name 'config.gradle*' -o -name 'AndroidManifest.xml' \) | sort
+# 4.8 template မှာ GodotApp ဖိုင်နေရာ/ဆိုင်ရာ (.java/.kt) ပြောင်းနိုင်လို့ ရှာပြီးမှ ရွှေ့တယ်
+GA="$(find android/build -type f \( -name 'GodotApp.java' -o -name 'GodotApp.kt' \) | head -n1 || true)"
+if [ -n "$GA" ]; then
+  EXT="${GA##*.}"
+  echo "GodotApp found: $GA"
+  mv "$GA" "$NEWPKG_DIR/GodotApp.$EXT"
+  find android/build/src -type d -empty -delete 2>/dev/null || true
+else
+  echo "WARNING: GodotApp.java/.kt not found - skipping class move (package rename only)"
+fi
+# namespace / applicationId / manifest ထဲက com.godot.game ကို အကုန် အစားထိုး (gradle, kts, xml, java, kt)
+grep -rl "com\.godot\.game" android/build --include=*.gradle --include=*.kts --include=*.xml --include=*.java --include=*.kt --include=*.properties 2>/dev/null | while read -r f; do
+  sed -i 's/com\.godot\.game/com.cartoonhub.app/g' "$f"
+done
+grep -rn "com.cartoonhub.app" android/build --include=*.gradle --include=*.kts --include=AndroidManifest.xml | head -10 || true
+echo "remaining com.godot.game refs:"; grep -rn "com.godot.game" android/build --include=*.gradle --include=*.kts --include=*.xml --include=*.java --include=*.kt || true
 touch android/build/.gdignore
 mkdir -p android/build/src/main/java/com/cartoonhub/app
 cp android_plugin/java/com/cartoonhub/app/*.java android/build/src/main/java/com/cartoonhub/app/

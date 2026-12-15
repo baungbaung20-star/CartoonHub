@@ -1,10 +1,23 @@
 {
-  "timezone": "Asia/Yangon",
   "entries": [
     {
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
       "id": "s1",
-      "time": "08:00",
-      "type": "joke",
+      "text_pos": "bottom",
+      "text_size": "auto",
+      "time": "04:40",
+      "type": "joke"
+    },
+    {
       "days": [
         1,
         2,
@@ -15,30 +28,13 @@
         7
       ],
       "enabled": true,
-      "text_size": "auto",
-      "text_pos": "bottom"
-    },
-    {
       "id": "s2",
-      "time": "10:00",
-      "type": "english",
-      "days": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "enabled": true,
+      "text_pos": "bottom",
       "text_size": "auto",
-      "text_pos": "bottom"
+      "time": "05:00",
+      "type": "english"
     },
     {
-      "id": "s3",
-      "time": "12:00",
-      "type": "animation",
       "days": [
         1,
         2,
@@ -49,8 +45,46 @@
         7
       ],
       "enabled": true,
+      "id": "s3",
+      "text_pos": "bottom",
       "text_size": "auto",
-      "text_pos": "bottom"
+      "time": "12:00",
+      "type": "animation"
+    },
+    {
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "id": "s1797373206",
+      "text_pos": "bottom",
+      "text_size": "auto",
+      "time": "08:00",
+      "type": "joke"
+    },
+    {
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "id": "s1797373256",
+      "text_pos": "bottom",
+      "text_size": "auto",
+      "time": "08:00",
+      "type": "joke"
     }
-  ]
+  ],
+  "timezone": "Asia/Yangon"
 }

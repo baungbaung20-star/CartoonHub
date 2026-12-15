@@ -10,11 +10,14 @@ const C_TEXT := Color("f2f3fa")
 const C_MUTED := Color("9a9cb8")
 const C_OK := Color("4ade80")
 
-const SLOTS := [
-	{"hour": 8, "slot": "joke", "name": "တစ်မျက်နှာဟာသ"},
-	{"hour": 10, "slot": "english", "name": "English စာသင်"},
-	{"hour": 12, "slot": "animation", "name": "Animation အတို"},
-]
+const TYPE_NAMES := {
+	"joke": "တစ်မျက်နှာဟာသ",
+	"english": "English စာသင်",
+	"animation": "Animation အတို",
+	"random": "Random (ရောနှော)",
+}
+const DAY_NAMES := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const TZ_OFFSET := 23400  # Myanmar time = UTC+6:30
 
 var _filter: String = "all"
 var _pages: Array[Control] = []
@@ -24,7 +27,9 @@ var _chips: Array[Button] = []
 var _status: Label
 var _toast_label: Label
 var _next_label: Label
-var _slot_rows: Array[Label] = []
+var _sched_box: VBoxContainer
+var _sync_label: Label
+var _in_token: LineEdit
 var _in_manifest: LineEdit
 var notify_plugin = null  # Android plugin "CartoonNotify" (ရှိမှသာ)
 var _notify_btn: Button
@@ -37,8 +42,12 @@ func _ready() -> void:
 	_build_ui()
 	Store.manifest_loaded.connect(_on_loaded)
 	Store.manifest_failed.connect(_on_failed)
+	Store.schedule_changed.connect(_on_schedule_changed)
+	Store.sync_state.connect(_on_sync_state)
 	_rebuild_feed()
 	Store.refresh()
+	_push_schedule_to_plugin()
+	Store.sync_schedule_on_start()
 	var t := Timer.new()
 	t.wait_time = 1.0
 	t.autostart = true
@@ -53,6 +62,7 @@ func _setup_notify() -> void:
 		return
 	notify_plugin = Engine.get_singleton("CartoonNotify")
 	notify_plugin.setManifestUrl(Store.manifest_url)
+	notify_plugin.setSchedule(Store.schedule_json())
 	if notify_plugin.isEnabled():
 		notify_plugin.setEnabled(true)
 
@@ -111,10 +121,7 @@ func _button(text: String, primary: bool = false, height: int = 76) -> Button:
 
 
 func _slot_name(slot: String) -> String:
-	for s in SLOTS:
-		if s["slot"] == slot:
-			return s["name"]
-	return slot
+	return str(TYPE_NAMES.get(slot, slot))
 
 
 func _toast(msg: String) -> void:
@@ -431,22 +438,17 @@ func _build_schedule_page() -> Control:
 	hero.add_child(hv)
 	v.add_child(hero)
 
-	_slot_rows.clear()
-	for s in SLOTS:
-		var card := _panel(C_SURFACE, 28, 22)
-		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 18)
-		var time_l := _label("%02d:00" % int(s["hour"]), 40, C_ACCENT_SOFT, false)
-		r.add_child(time_l)
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(_label(str(s["name"]), 30, C_TEXT))
-		var st := _label("", 22, C_MUTED)
-		col.add_child(st)
-		_slot_rows.append(st)
-		r.add_child(col)
-		card.add_child(r)
-		v.add_child(card)
+	_sched_box = VBoxContainer.new()
+	_sched_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sched_box.add_theme_constant_override("separation", 14)
+	v.add_child(_sched_box)
+
+	var add := _button("+ အချိန်ဇယား အသစ်ထည့်", true)
+	add.pressed.connect(_open_editor.bind(-1))
+	v.add_child(add)
+
+	_sync_label = _label("", 22, C_MUTED)
+	v.add_child(_sync_label)
 
 	var how := _panel(C_SURFACE, 28, 22)
 	var hv2 := VBoxContainer.new()
@@ -455,7 +457,7 @@ func _build_schedule_page() -> Control:
 	if notify_plugin == null:
 		hv2.add_child(_label("ဒီ build မှာ notification plugin မပါပါ (GitHub Actions နဲ့ build လုပ်ထားတဲ့ APK မှာသာ ပါပါတယ်)။", 24, C_MUTED))
 	else:
-		hv2.add_child(_label("၈ နာရီ၊ ၁၀ နာရီ၊ ၁၂ နာရီ မှာ ပုံနဲ့အတူ အလိုအလျောက် သတိပေးပါမယ်။ App ပိတ်ထားလည်း ရပါတယ်။", 24, C_MUTED))
+		hv2.add_child(_label("ဇယားထဲက အချိန်တိုင်း ပုံနဲ့အတူ အလိုအလျောက် သတိပေးပါမယ်။ App ပိတ်ထားလည်း ရပါတယ်။", 24, C_MUTED))
 		_notify_btn = _button("", true)
 		_notify_btn.pressed.connect(_toggle_notify)
 		hv2.add_child(_notify_btn)
@@ -465,36 +467,322 @@ func _build_schedule_page() -> Control:
 		_refresh_notify_btn()
 	how.add_child(hv2)
 	v.add_child(how)
+
+	_rebuild_schedule()
 	return scroll
+
+
+func _days_text(days: Array) -> String:
+	if days.size() == 7:
+		return "နေ့တိုင်း"
+	if days.is_empty():
+		return "(ရက်မရွေးထား)"
+	var out: PackedStringArray = []
+	for d in days:
+		out.append(DAY_NAMES[int(d) - 1])
+	return " ".join(out)
+
+
+func _rebuild_schedule() -> void:
+	if _sched_box == null:
+		return
+	for c in _sched_box.get_children():
+		c.queue_free()
+	var es := Store.entries()
+	if es.is_empty():
+		_sched_box.add_child(_label("အချိန်ဇယား မရှိသေးပါ။ အောက်က ခလုတ်နဲ့ ထည့်ပါ။", 26, C_MUTED))
+	for i in es.size():
+		_sched_box.add_child(_build_entry_card(i, es[i]))
+
+
+func _build_entry_card(idx: int, e: Dictionary) -> Control:
+	var card := _panel(C_SURFACE, 28, 22)
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 16)
+	var on: bool = bool(e.get("enabled", true))
+	var time_l := _label(str(e.get("time", "--:--")), 42, C_ACCENT_SOFT if on else C_MUTED, false)
+	r.add_child(time_l)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(_label(_slot_name(str(e.get("type", ""))), 28, C_TEXT if on else C_MUTED))
+	col.add_child(_label(_days_text(e.get("days", [])), 22, C_MUTED))
+	var st := _label(_entry_status(e), 22, C_OK if _entry_done_today(e) else C_MUTED)
+	col.add_child(st)
+	r.add_child(col)
+	var sw := CheckButton.new()
+	sw.button_pressed = on
+	sw.focus_mode = Control.FOCUS_NONE
+	sw.toggled.connect(_toggle_entry.bind(idx))
+	r.add_child(sw)
+	var edit := _button("ပြင်မယ်", false, 64)
+	edit.pressed.connect(_open_editor.bind(idx))
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 12)
+	wrap.add_child(r)
+	wrap.add_child(edit)
+	card.add_child(wrap)
+	return card
+
+
+func _entry_done_today(e: Dictionary) -> bool:
+	var today := _mmt_date_string(Time.get_unix_time_from_system())
+	for raw in Store.items:
+		var it: Dictionary = raw
+		if str(it.get("schedule_id", "")) == str(e.get("id", "")) and str(it.get("scheduled_date", "")) == today:
+			return true
+	return false
+
+
+func _entry_status(e: Dictionary) -> String:
+	return "ဒီနေ့ content ရောက်ပြီ" if _entry_done_today(e) else "ဒီနေ့ စောင့်ဆိုင်းနေသည်"
+
+
+func _toggle_entry(pressed: bool, idx: int) -> void:
+	var es := Store.entries()
+	if idx < 0 or idx >= es.size():
+		return
+	es[idx]["enabled"] = pressed
+	_commit_schedule()
+
+
+func _commit_schedule() -> void:
+	Store.save_schedule()
+	_push_schedule_to_plugin()
+	_rebuild_schedule()
+
+
+func _push_schedule_to_plugin() -> void:
+	if notify_plugin != null:
+		notify_plugin.setSchedule(Store.schedule_json())
+
+
+func _on_schedule_changed() -> void:
+	_rebuild_schedule()
+	_push_schedule_to_plugin()
+
+
+func _on_sync_state(ok: bool, message: String) -> void:
+	if _sync_label:
+		_sync_label.text = message
+		_sync_label.add_theme_color_override("font_color", C_OK if ok else Color("fbbf24"))
+
+
+# ---- time helpers (Myanmar time, independent of the phone's time zone)
+
+func _mmt_date_string(unix: float) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(int(unix) + TZ_OFFSET)
+	return "%04d-%02d-%02d" % [int(d["year"]), int(d["month"]), int(d["day"])]
+
+
+func _iso_weekday(unix_mmt_shifted: int) -> int:
+	var d := Time.get_datetime_dict_from_unix_time(unix_mmt_shifted)
+	var w := int(d["weekday"])  # 0 = Sunday
+	return 7 if w == 0 else w
+
+
+func _next_run() -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	var day0 := int(floor(float(now + TZ_OFFSET) / 86400.0)) * 86400 - TZ_OFFSET  # MMT midnight (unix)
+	var best := -1
+	var best_e: Dictionary = {}
+	for off in 8:
+		for raw in Store.entries():
+			var e: Dictionary = raw
+			if not bool(e.get("enabled", true)):
+				continue
+			var hm := str(e.get("time", "")).split(":")
+			if hm.size() < 2:
+				continue
+			var t := day0 + off * 86400 + int(hm[0]) * 3600 + int(hm[1]) * 60
+			if t <= now:
+				continue
+			if not (e.get("days", []) as Array).has(_iso_weekday(t + TZ_OFFSET)):
+				continue
+			if best < 0 or t < best:
+				best = t
+				best_e = e
+	return {"t": best, "e": best_e}
 
 
 func _tick() -> void:
 	if _next_label == null:
 		return
-	var now := Time.get_datetime_dict_from_system()
-	var now_s: int = int(now["hour"]) * 3600 + int(now["minute"]) * 60 + int(now["second"])
-	var best_idx := -1
-	var best_delta := 999999
-	for i in SLOTS.size():
-		var target: int = int(SLOTS[i]["hour"]) * 3600
-		var delta := target - now_s
-		if delta <= 0:
-			delta += 86400
-		if delta < best_delta:
-			best_delta = delta
-			best_idx = i
-	var h := best_delta / 3600
-	var m := (best_delta % 3600) / 60
-	var s := best_delta % 60
-	_next_label.text = "%s\n%02d:%02d:%02d" % [SLOTS[best_idx]["name"], h, m, s]
-	var done_today := {}
-	var today := "%04d-%02d-%02d" % [int(now["year"]), int(now["month"]), int(now["day"])]
-	for raw in Store.items:
-		var it: Dictionary = raw
-		if str(it.get("created", "")).begins_with(today):
-			done_today[str(it.get("slot", ""))] = true
-	for i in SLOTS.size():
-		_slot_rows[i].text = "ဒီနေ့ content ရောက်ပြီ" if done_today.has(SLOTS[i]["slot"]) else "စောင့်ဆိုင်းနေသည်"
+	var nr := _next_run()
+	if int(nr["t"]) < 0:
+		_next_label.text = "ဇယားမရှိ / အားလုံးပိတ်ထား"
+		return
+	var delta := int(nr["t"]) - int(Time.get_unix_time_from_system())
+	var e: Dictionary = nr["e"]
+	_next_label.text = "%s\n%02d:%02d:%02d" % [_slot_name(str(e.get("type", ""))), delta / 3600, (delta % 3600) / 60, delta % 60]
+
+
+# ---- editor dialog
+
+func _open_editor(idx: int) -> void:
+	var is_new := idx < 0
+	var e: Dictionary
+	if is_new:
+		e = {"id": Store.new_entry_id(), "time": "08:00", "type": "joke", "days": [1, 2, 3, 4, 5, 6, 7],
+			"enabled": true, "text_size": "auto", "text_pos": "bottom"}
+	else:
+		e = (Store.entries()[idx] as Dictionary).duplicate(true)
+	var hm := str(e["time"]).split(":")
+	var state := {"h": int(hm[0]), "m": int(hm[1]), "type": str(e["type"]), "days": (e["days"] as Array).duplicate(),
+		"size": str(e.get("text_size", "auto")), "pos": str(e.get("text_pos", "bottom"))}
+
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.65)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 70)
+	margin.add_theme_constant_override("margin_bottom", 70)
+	overlay.add_child(margin)
+	var card := _panel(C_SURFACE, 32, 22)
+	margin.add_child(card)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 12)
+	card.add_child(outer)
+	outer.add_child(_label("အချိန်ဇယား အသစ်" if is_new else "အချိန်ဇယား ပြင်မယ်", 32, C_TEXT))
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 14)
+	sc.add_child(v)
+
+	# time steppers
+	v.add_child(_label("အချိန် (မြန်မာစံတော်ချိန်)", 24, C_MUTED))
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 10)
+	var h_lbl := _label("", 46, C_ACCENT_SOFT, false)
+	var m_lbl := _label("", 46, C_ACCENT_SOFT, false)
+	var upd := func() -> void:
+		h_lbl.text = "%02d" % state["h"]
+		m_lbl.text = "%02d" % state["m"]
+	trow.add_child(_stepper_btn("-", func() -> void:
+		state["h"] = (int(state["h"]) + 23) % 24
+		upd.call()))
+	trow.add_child(h_lbl)
+	trow.add_child(_stepper_btn("+", func() -> void:
+		state["h"] = (int(state["h"]) + 1) % 24
+		upd.call()))
+	trow.add_child(_label(":", 46, C_TEXT, false))
+	trow.add_child(_stepper_btn("-", func() -> void:
+		state["m"] = (int(state["m"]) + 55) % 60
+		upd.call()))
+	trow.add_child(m_lbl)
+	trow.add_child(_stepper_btn("+", func() -> void:
+		state["m"] = (int(state["m"]) + 5) % 60
+		upd.call()))
+	v.add_child(trow)
+	upd.call()
+
+	# type
+	v.add_child(_label("Content အမျိုးအစား", 24, C_MUTED))
+	v.add_child(_choice_row(Store.TYPES, func(k: String) -> String: return _slot_name(k), state, "type"))
+
+	# days
+	v.add_child(_label("ရက်များ", 24, C_MUTED))
+	var drow := HBoxContainer.new()
+	drow.add_theme_constant_override("separation", 6)
+	for i in 7:
+		var b := _button(DAY_NAMES[i], false, 64)
+		b.add_theme_font_size_override("font_size", 20)
+		var day := i + 1
+		var paint := func() -> void:
+			var on: bool = (state["days"] as Array).has(day)
+			var base := C_ACCENT if on else C_SURFACE2
+			b.add_theme_stylebox_override("normal", _flat(base, 18, 6))
+			b.add_theme_stylebox_override("hover", _flat(base, 18, 6))
+		b.pressed.connect(func() -> void:
+			var arr: Array = state["days"]
+			if arr.has(day):
+				arr.erase(day)
+			else:
+				arr.append(day)
+				arr.sort()
+			paint.call())
+		paint.call()
+		drow.add_child(b)
+	v.add_child(drow)
+
+	# text options
+	v.add_child(_label("ပုံပေါ်က စာလုံးအရွယ်", 24, C_MUTED))
+	v.add_child(_choice_row(["small", "auto", "large"], func(k: String) -> String: return {"small": "သေး", "auto": "Auto", "large": "ကြီး"}[k], state, "size"))
+	v.add_child(_label("စာနေရာ", 24, C_MUTED))
+	v.add_child(_choice_row(["top", "center", "bottom"], func(k: String) -> String: return {"top": "အပေါ်", "center": "အလယ်", "bottom": "အောက်"}[k], state, "pos"))
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	var save := _button("Save", true)
+	save.pressed.connect(func() -> void:
+		e["time"] = "%02d:%02d" % [state["h"], state["m"]]
+		e["type"] = state["type"]
+		e["days"] = state["days"]
+		e["text_size"] = state["size"]
+		e["text_pos"] = state["pos"]
+		if (e["days"] as Array).is_empty():
+			_toast("ရက် အနည်းဆုံး တစ်ရက် ရွေးပါ")
+			return
+		if is_new:
+			Store.entries().append(e)
+		else:
+			Store.entries()[idx] = e
+		overlay.queue_free()
+		_commit_schedule())
+	btns.add_child(save)
+	if not is_new:
+		var del := _button("ဖျက်မယ်")
+		del.pressed.connect(func() -> void:
+			Store.entries().remove_at(idx)
+			overlay.queue_free()
+			_commit_schedule())
+		btns.add_child(del)
+	var cancel := _button("မလုပ်တော့ဘူး")
+	cancel.pressed.connect(overlay.queue_free)
+	btns.add_child(cancel)
+	outer.add_child(btns)
+
+
+func _stepper_btn(text: String, cb: Callable) -> Button:
+	var b := _button(text, false, 72)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size = Vector2(84, 72)
+	b.pressed.connect(cb)
+	return b
+
+
+## Single-choice chip row bound to state[key].
+func _choice_row(keys: Array, namer: Callable, state: Dictionary, key: String) -> Control:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	var chips: Array = []
+	var paint := func() -> void:
+		for c in chips:
+			var on: bool = (str(c.get_meta("k")) == str(state[key]))
+			var base := C_ACCENT if on else C_SURFACE2
+			c.add_theme_stylebox_override("normal", _flat(base, 24, 10))
+			c.add_theme_stylebox_override("hover", _flat(base, 24, 10))
+	for k in keys:
+		var b := _button(str(namer.call(k)), false, 64)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_size_override("font_size", 24)
+		b.set_meta("k", k)
+		b.pressed.connect(func() -> void:
+			state[key] = k
+			paint.call())
+		chips.append(b)
+		flow.add_child(b)
+	paint.call()
+	return flow
 
 
 # ------------------------------------------------------------------ settings page
@@ -513,6 +801,13 @@ func _build_settings_page() -> Control:
 	v.add_child(_label("Facebook page URL", 26, C_MUTED))
 	_in_fb = _line(Store.fb_page_url)
 	v.add_child(_in_fb)
+	v.add_child(_label("GitHub token (အချိန်ဇယားကို cloud ကို ပို့ဖို့)", 26, C_MUTED))
+	_in_token = _line(Store.gh_token)
+	_in_token.secret = true
+	v.add_child(_in_token)
+	var info := Store.repo_info()
+	var repo_txt := "Repo: %s/%s (%s)" % [info.get("owner", "?"), info.get("repo", "?"), info.get("branch", "?")] if not info.is_empty() else "Repo ကို Manifest URL ကနေ မသိနိုင်ပါ"
+	v.add_child(_label(repo_txt + "\nToken: GitHub → Settings → Developer settings → Fine-grained tokens → ဒီ repo တစ်ခုတည်း၊ Contents: Read and write။", 20, C_MUTED))
 
 	var save := _button("Save", true)
 	save.pressed.connect(_save_settings)
@@ -537,11 +832,14 @@ func _line(text: String) -> LineEdit:
 func _save_settings() -> void:
 	Store.manifest_url = _in_manifest.text.strip_edges()
 	Store.fb_page_url = _in_fb.text.strip_edges()
+	Store.gh_token = _in_token.text.strip_edges()
 	Store.save_settings()
 	if notify_plugin != null:
 		notify_plugin.setManifestUrl(Store.manifest_url)
 	_toast("Saved")
 	Store.refresh()
+	if Store.gh_token != "":
+		Store.sync_schedule_on_start()
 
 
 func _clear_cache() -> void:

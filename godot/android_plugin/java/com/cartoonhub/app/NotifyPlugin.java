@@ -43,6 +43,20 @@ public class NotifyPlugin extends GodotPlugin {
 		Scheduler.prefs(a).edit().putString(Scheduler.KEY_MANIFEST, url).apply();
 	}
 
+	/** app က schedule JSON ({"entries":[...]}) ပို့တယ်။ သိမ်းပြီး alarm ပြန်ချိန်တယ်။ */
+	@UsedByGodot
+	public void setSchedule(String json) {
+		Activity a = getActivity();
+		if (a == null) {
+			return;
+		}
+		Scheduler.setSchedule(a, json);
+		Scheduler.log(a, "schedule updated (" + Scheduler.entries(a).length() + " entries)");
+		if (Scheduler.isEnabled(a)) {
+			Scheduler.scheduleNext(a, 0);
+		}
+	}
+
 	@UsedByGodot
 	public void setEnabled(boolean on) {
 		Activity a = getActivity();
@@ -89,6 +103,7 @@ public class NotifyPlugin extends GodotPlugin {
 		boolean shown = nm == null || nm.areNotificationsEnabled();
 		sb.append("Notification permission: ").append(permOk && shown ? "granted" : "DENIED").append('\n');
 		sb.append("Exact alarm: ").append(Scheduler.canExact(a) ? "yes" : "NO").append('\n');
+		sb.append("Schedule entries: ").append(Scheduler.entries(a).length()).append('\n');
 		sb.append("Manifest URL: ").append(Scheduler.manifestUrl(a).isEmpty() ? "NOT SET" : "set").append('\n');
 		long next = Scheduler.prefs(a).getLong("next_ms", 0);
 		if (next > 0) {

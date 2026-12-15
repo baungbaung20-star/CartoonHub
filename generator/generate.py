@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Cartoon Hub content generator.
+"""Cartoon Hub content generator (schedule driven).
 
-Usage:
-  python generator/generate.py --slot joke|english|animation [--dry-run]
+  python generator/generate.py --plan                 # which schedule entries are due? (writes due=true/false to $GITHUB_OUTPUT)
+  python generator/generate.py --due [--dry-run]      # generate everything that is due now
+  python generator/generate.py --slot joke [--dry-run]  # manual: one item of a type (joke|english|animation|random)
 
-Env (real mode):
-  CF_ACCOUNT_ID, CF_API_TOKEN   Cloudflare Workers AI credentials
+Env (real mode): CF_ACCOUNT_ID, CF_API_TOKEN  (Cloudflare Workers AI)
 
-Flow: pick idea -> generate image(s) -> (animation: ffmpeg) -> update content/manifest.json
-      (The phone app schedules its own alarms and notifies by reading manifest.json.)
+The schedule lives in config/schedule.json (edited from the phone app). An entry is "due" when
+its time is within LOOKAHEAD_MIN minutes ahead (or up to LATE_MIN minutes behind) and nothing was
+generated for it today. The phone app schedules its own alarms from the same file and shows the
+notification by reading content/manifest.json.
 """
 import argparse
 import base64
@@ -19,22 +21,28 @@ import random
 import re
 import subprocess
 import sys
-import urllib.request
 import urllib.error
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config")
 CONTENT = os.path.join(ROOT, "content")
 MANIFEST = os.path.join(CONTENT, "manifest.json")
 MMT = dt.timezone(dt.timedelta(hours=6, minutes=30))
-MAX_ITEMS = 60
+MAX_ITEMS = 80
+TYPES = ["joke", "english", "animation"]
+LOOKAHEAD_MIN = 90     # start generating this long before the scheduled time
+LATE_MIN = 360         # still generate if the run was late (feed still gets it)
 
 IMAGE_MODEL = os.environ.get("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 TEXT_MODEL = os.environ.get("CF_TEXT_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")
 
 
-def load_json(name):
-    with open(os.path.join(CONFIG, name), encoding="utf-8") as f:
+def load_json(name, default=None):
+    path = os.path.join(CONFIG, name)
+    if not os.path.exists(path):
+        return default
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -51,6 +59,32 @@ def save_manifest(m):
         json.dump(m, f, ensure_ascii=False, indent=2)
 
 
+# ---------------------------------------------------------------- schedule
+
+def due_entries(now=None):
+    now = now or dt.datetime.now(MMT)
+    sched = load_json("schedule.json", {"entries": []})
+    manifest = load_manifest()
+    today = now.strftime("%Y-%m-%d")
+    done = {(i.get("schedule_id"), i.get("scheduled_date")) for i in manifest["items"]}
+    out = []
+    for e in sched.get("entries", []):
+        if not e.get("enabled", True):
+            continue
+        if now.isoweekday() not in e.get("days", [1, 2, 3, 4, 5, 6, 7]):
+            continue
+        try:
+            h, m = map(int, e["time"].split(":"))
+        except Exception:  # noqa: BLE001
+            print(f"[warn] bad time in entry {e.get('id')}: {e.get('time')}", file=sys.stderr)
+            continue
+        t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        minutes_to = (t - now).total_seconds() / 60
+        if -LATE_MIN <= minutes_to <= LOOKAHEAD_MIN and (e["id"], today) not in done:
+            out.append(e)
+    return out
+
+
 # ---------------------------------------------------------------- Cloudflare
 
 def cf_post(model, payload):
@@ -58,8 +92,7 @@ def cf_post(model, payload):
     token = os.environ["CF_API_TOKEN"]
     url = f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{model}"
     req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode(),
+        url, data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     try:
@@ -76,6 +109,8 @@ def cf_image(prompt, out_path):
         raise RuntimeError(f"No image in response: {str(data)[:300]}")
     with open(out_path, "wb") as f:
         f.write(base64.b64decode(b64))
+    from PIL import Image
+    Image.open(out_path).convert("RGB").resize((768, 768)).save(out_path, quality=90)
 
 
 def cf_text(system, user):
@@ -95,40 +130,35 @@ def extract_json(text):
 
 # ---------------------------------------------------------------- ideas
 
-def used_ids(manifest):
-    return {it.get("idea_id") for it in manifest["items"]}
-
-
-def pick_pool_idea(slot, manifest):
-    pool = load_json("ideas.json")[slot]
-    used = used_ids(manifest)
+def pick_pool_idea(kind, manifest):
+    pool = load_json("ideas.json")[kind]
+    used = {it.get("idea_id") for it in manifest["items"]}
     fresh = [i for i in pool if i["id"] not in used]
     return random.choice(fresh or pool)
 
 
-def ai_idea(slot, chars, trends):
-    """Ask the text model for a new idea. Returns None on any failure."""
+def ai_idea(kind, chars, trends):
+    """New idea from the text model, or None on any failure (we then use the pool)."""
     names = ", ".join(c["name"] for c in chars["characters"].values())
-    if slot == "joke":
-        extra = ""
-        if trends:
-            extra = f" Base it loosely on this everyday trend: {random.choice(trends)}."
-        task = ("One-panel silent comedy (no speech) with two characters: a young man and an astronaut."
-                + extra + " Keys: title, caption, scene.")
-    elif slot == "english":
+    if kind == "joke":
+        extra = f" Base it loosely on this everyday trend: {random.choice(trends)}." if trends else ""
+        task = ("One-panel silent comedy with two characters: a young man and an astronaut." + extra +
+                " Keys: title, caption (supporting post text), image_text (the punchline drawn on the picture, max 40 characters), scene.")
+    elif kind == "english":
         task = ("A beginner English lesson for Burmese speakers: one short everyday sentence. "
-                "Keys: title, english, meaning, caption, scene.")
+                "Keys: title, english, meaning, caption (supporting post text), scene.")
     else:
-        task = ("A 4-frame silent mini story. Keys: title, caption, frames (array of exactly 4 short scene descriptions).")
+        task = ("A 4-frame silent mini story. Keys: title, caption (supporting post text), "
+                "image_text (short title drawn on the frames, max 30 characters), frames (array of exactly 4 short scene descriptions).")
     system = ("You write content for a cartoon page. Characters: " + names + ". "
               "Reply with ONE JSON object only. 'scene' and 'frames' are in English (they are image prompts). "
-              "'title', 'caption' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
+              "'title', 'caption', 'image_text' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
     try:
         idea = extract_json(cf_text(system, task))
         idea["id"] = f"ai-{dt.datetime.now(MMT):%Y%m%d%H%M}"
-        if slot == "animation" and len(idea.get("frames", [])) != 4:
+        if kind == "animation" and len(idea.get("frames", [])) != 4:
             return None
-        if slot != "animation" and not idea.get("scene"):
+        if kind != "animation" and not idea.get("scene"):
             return None
         return idea
     except Exception as e:  # noqa: BLE001
@@ -147,9 +177,9 @@ def build_prompt(chars, scene):
 def make_placeholder(path, label, seed):
     from PIL import Image, ImageDraw
     rnd = random.Random(seed)
-    img = Image.new("RGB", (768, 768), (rnd.randint(200, 245), rnd.randint(200, 245), rnd.randint(200, 245)))
+    img = Image.new("RGB", (768, 768), (rnd.randint(150, 215), rnd.randint(150, 215), rnd.randint(150, 215)))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((60, 60, 708, 708), 40, outline=(90, 90, 120), width=6)
+    d.rounded_rectangle((60, 60, 708, 480), 40, outline=(90, 90, 120), width=6)
     d.text((100, 100), f"DRY RUN\n{label}", fill=(60, 60, 90))
     img.save(path, quality=88)
 
@@ -161,11 +191,27 @@ def render_image(chars, scene, path, dry, label=""):
         cf_image(build_prompt(chars, scene), path)
 
 
+def add_text(path, kind, idea, entry):
+    """Draw the main text. joke/animation: image_text. english: the sentence + Burmese meaning below."""
+    if entry and entry.get("text_on") is False:
+        return
+    size = (entry or {}).get("text_size", "auto")
+    pos = (entry or {}).get("text_pos", "bottom")
+    try:
+        import textdraw
+        if kind == "english":
+            textdraw.draw_file(path, idea.get("english", ""), size=size, pos=pos, sub=idea.get("meaning"))
+        elif idea.get("image_text"):
+            textdraw.draw_file(path, idea["image_text"], size=size, pos=pos)
+    except Exception as e:  # noqa: BLE001
+        print(f"[warn] text drawing failed: {e}", file=sys.stderr)
+
+
 def make_video(frame_paths, out_base):
-    """Cross-fading slideshow -> mp4 (for Facebook) + ogv/Theora (plays inside Godot)."""
+    """Cross-fading slideshow -> mp4 (Facebook) + ogv/Theora (plays inside Godot)."""
     n = len(frame_paths)
     per, fade = 1.6, 0.4
-    inputs, filt, last = [], [], None
+    inputs, filt = [], []
     for i, p in enumerate(frame_paths):
         inputs += ["-loop", "1", "-t", str(per + fade), "-i", p]
         filt.append(f"[{i}:v]scale=768:768,setsar=1,fps=24,format=yuv420p[v{i}]")
@@ -175,75 +221,112 @@ def make_video(frame_paths, out_base):
         out = f"x{i}"
         filt.append(f"[{last}][v{i}]xfade=transition=fade:duration={fade}:offset={off}[{out}]")
         last = out
-    fc = ";".join(filt)
-    base = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", fc, "-map", f"[{last}]"]
+    base = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filt), "-map", f"[{last}]"]
     subprocess.run(base + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_base + ".mp4"], check=True)
     subprocess.run(base + ["-c:v", "libtheora", "-q:v", "7", out_base + ".ogv"], check=True)
 
 
-# ---------------------------------------------------------------- main
+# ---------------------------------------------------------------- one item
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--slot", required=True, choices=["joke", "english", "animation"])
-    ap.add_argument("--dry-run", action="store_true", help="placeholder images, no Cloudflare calls")
-    args = ap.parse_args()
-
-    chars = load_json("characters.json")
-    slot_cfg = chars["slots"][args.slot]
-    manifest = load_manifest()
-
+def generate_one(kind, entry, dry, chars, manifest):
+    """Create one content item (files + manifest record). `entry` is a schedule entry or None (manual)."""
+    if kind == "random":
+        kind = random.choice(TYPES)
+    type_cfg = chars["types"][kind]
     idea = None
-    if not args.dry_run:
-        trends = load_json("trends.json").get("trends", []) if os.path.exists(os.path.join(CONFIG, "trends.json")) else []
-        idea = ai_idea(args.slot, chars, trends)
+    if not dry:
+        trends = (load_json("trends.json", {}) or {}).get("trends", [])
+        idea = ai_idea(kind, chars, trends)
     if idea is None:
-        idea = pick_pool_idea(args.slot, manifest)
+        idea = pick_pool_idea(kind, manifest)
 
     now = dt.datetime.now(MMT)
+    today = now.strftime("%Y-%m-%d")
+    sid = entry["id"] if entry else f"manual-{kind}"
     folder_rel = f"{now:%Y/%m/%d}"
-    stem = f"{now:%H%M}-{args.slot}"
+    stem = f"{now:%H%M}-{sid}"
     folder = os.path.join(CONTENT, folder_rel)
     os.makedirs(folder, exist_ok=True)
 
     item = {
-        "id": f"{now:%Y%m%d}-{args.slot}",
+        "id": f"{today}-{sid}",
         "idea_id": idea["id"],
-        "slot": args.slot,
-        "type": "video" if args.slot == "animation" else "image",
+        "schedule_id": sid,
+        "scheduled_date": today,
+        "scheduled_time": entry["time"] if entry else now.strftime("%H:%M"),
+        "slot": kind,
+        "type": "video" if kind == "animation" else "image",
         "title": idea["title"],
         "caption": idea.get("caption", ""),
-        "hashtags": slot_cfg["hashtags"],
+        "hashtags": type_cfg["hashtags"],
         "created": now.isoformat(timespec="seconds"),
-        "scheduled_time": slot_cfg["time"],
     }
-    if args.slot == "english":
+    if kind == "english":
         item["english"] = idea["english"]
         item["meaning"] = idea["meaning"]
+    if idea.get("image_text"):
+        item["image_text"] = idea["image_text"]
 
-    if args.slot == "animation":
+    if kind == "animation":
         frames = []
         for i, scene in enumerate(idea["frames"], 1):
             p = os.path.join(folder, f"{stem}-f{i}.jpg")
-            render_image(chars, scene, p, args.dry_run, label=f"frame {i}")
+            render_image(chars, scene, p, dry, label=f"frame {i}")
+            add_text(p, kind, idea, entry)
             frames.append(p)
         base = os.path.join(folder, stem)
         make_video(frames, base)
-        item["image"] = f"{folder_rel}/{stem}-f1.jpg"   # poster
+        item["image"] = f"{folder_rel}/{stem}-f1.jpg"
         item["video_mp4"] = f"{folder_rel}/{stem}.mp4"
         item["video_ogv"] = f"{folder_rel}/{stem}.ogv"
     else:
         p = os.path.join(folder, f"{stem}.jpg")
-        render_image(chars, idea["scene"], p, args.dry_run, label=idea["title"])
+        render_image(chars, idea["scene"], p, dry, label=idea["title"])
+        add_text(p, kind, idea, entry)
         item["image"] = f"{folder_rel}/{stem}.jpg"
 
-    # same id replaced (re-run on the same day) instead of duplicated
     manifest["items"] = [i for i in manifest["items"] if i["id"] != item["id"]]
     manifest["items"].insert(0, item)
     manifest["items"].sort(key=lambda i: i["created"], reverse=True)
     manifest["items"] = manifest["items"][:MAX_ITEMS]
     save_manifest(manifest)
     print("created", item["id"], item["image"])
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--plan", action="store_true", help="print due entries; set due=true/false in $GITHUB_OUTPUT")
+    g.add_argument("--due", action="store_true", help="generate every entry that is due now")
+    g.add_argument("--slot", choices=TYPES + ["random"], help="manual: generate one item of this type")
+    ap.add_argument("--dry-run", action="store_true", help="placeholder images, no Cloudflare calls")
+    args = ap.parse_args()
+
+    if args.plan:
+        due = due_entries()
+        print("due:", [f"{e['id']}@{e['time']}({e.get('type')})" for e in due] or "none")
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a") as f:
+                f.write(f"due={'true' if due else 'false'}\n")
+        return
+
+    chars = load_json("characters.json")
+    manifest = load_manifest()
+    if args.slot:
+        generate_one(args.slot, None, args.dry_run, chars, manifest)
+        return
+    failed = False
+    for e in due_entries():
+        try:
+            generate_one(e.get("type", "random"), e, args.dry_run, chars, manifest)
+        except Exception as ex:  # noqa: BLE001
+            failed = True
+            print(f"[error] entry {e['id']} failed: {ex}", file=sys.stderr)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

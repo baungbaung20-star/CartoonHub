@@ -10,10 +10,19 @@
       "prompt": "a cartoon astronaut character in a smooth glossy white spacesuit with a round white helmet and a fully black glossy visor with no face visible, a red five-pointed star on the chest, red boots, 3D clay toy style"
     }
   },
-  "slots": {
-    "joke":      { "time": "08:00", "label": "တစ်မျက်နှာဟာသ", "hashtags": "#ကာတွန်း #ဟာသ #မြန်မာ" },
-    "english":   { "time": "10:00", "label": "English စာသင်",   "hashtags": "#EnglishLesson #ကာတွန်း #English" },
-    "animation": { "time": "12:00", "label": "Animation အတို",  "hashtags": "#Animation #ကာတွန်း #ဟာသ" }
-  },
-  "negative_note": "no text, no letters, no watermark, no logo"
+  "negative_note": "no text, no letters, no watermark, no logo",
+  "types": {
+    "joke": {
+      "label": "တစ်မျက်နှာဟာသ",
+      "hashtags": "#ကာတွန်း #ဟာသ #မြန်မာ"
+    },
+    "english": {
+      "label": "English စာသင်",
+      "hashtags": "#EnglishLesson #ကာတွန်း #English"
+    },
+    "animation": {
+      "label": "Animation အတို",
+      "hashtags": "#Animation #ကာတွန်း #ဟာသ"
+    }
+  }
 }

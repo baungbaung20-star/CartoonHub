@@ -1,0 +1,56 @@
+{
+  "timezone": "Asia/Yangon",
+  "entries": [
+    {
+      "id": "s1",
+      "time": "08:00",
+      "type": "joke",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "text_size": "auto",
+      "text_pos": "bottom"
+    },
+    {
+      "id": "s2",
+      "time": "10:00",
+      "type": "english",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "text_size": "auto",
+      "text_pos": "bottom"
+    },
+    {
+      "id": "s3",
+      "time": "12:00",
+      "type": "animation",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "text_size": "auto",
+      "text_pos": "bottom"
+    }
+  ]
+}

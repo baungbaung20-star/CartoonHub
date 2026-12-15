@@ -13,6 +13,9 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /** နောက်ထွက်မယ့် အချိန်အတွက် alarm တစ်ခုချင်း ချိန်တယ်။ ထွက်ပြီးတိုင်း နောက်တစ်ခု ထပ်ချိန်တယ်။ (Taw Daw Daily စနစ်အတိုင်း) */
 final class Scheduler {
 	static final String PREFS = "cartoonhub_notify";
@@ -22,15 +25,15 @@ final class Scheduler {
 	static final String EXTRA_SLOT = "slot";
 	static final String EXTRA_ATTEMPT = "attempt";
 
-	// မြန်မာအချိန် 08:00, 10:00, 12:00 (မိနစ်နဲ့) - နေ့တိုင်း
-	static final int[] SLOT_MINUTES = { 480, 600, 720 };
-	static final String[] SLOT_KEYS = { "joke", "english", "animation" };
-	static final String[] SLOT_LABELS = { "8:00 AM", "10:00 AM", "12:00 PM" };
-	static final String[] SLOT_NAMES = { "တစ်မျက်နှာဟာသ", "English စာသင်", "Animation အတို" };
+	// Schedule (entries: id, time "HH:MM", type, days [1=Mon..7=Sun], enabled) ကို app က setSchedule() နဲ့ ပို့တယ်၊ prefs ထဲမှာ JSON အဖြစ် သိမ်းတယ်။
+	static final String KEY_SCHEDULE = "schedule_json";
+	static final String[] TYPE_NAMES_KEY = { "joke", "english", "animation" };
+	static final String[] TYPE_NAMES = { "တစ်မျက်နှာဟာသ", "English စာသင်", "Animation အတို" };
 	static final TimeZone MMT = TimeZone.getTimeZone("Asia/Yangon");
 
 	// alarm ထွက်ပြီး ဘယ်နှစ်စက္ကန့်နောက် ပထမဆုံး မေးမလဲ၊ မပေါ်သေးရင် ဘယ်နှစ်စက္ကန့်ခြားပြီး ပြန်မေးမလဲ
 	static final int FIRST_DELAY_SEC = 3;
+	static final int SAME_TIME_GAP_SEC = 4; // အချိန်တူ entry တွေကို စက္ကန့်ခြားပြီး တစ်ခုချင်း ပြဖို့
 	static final int RETRY_DELAY_SEC = 30;
 	static final int MAX_ATTEMPTS = 40; // ~၂၀ မိနစ်အထိ ပြန်မေး (GitHub cron နောက်ကျရင်လည်း မိအောင်)
 
@@ -60,38 +63,112 @@ final class Scheduler {
 		return am != null && am.canScheduleExactAlarms();
 	}
 
-	/** နောက်ထွက်မယ့် slot ကို ရှာပြီး alarm ချိန်တယ်။ */
+	static String getSchedule(Context c) {
+		return prefs(c).getString(KEY_SCHEDULE, "{\"entries\":[]}");
+	}
+
+	static void setSchedule(Context c, String json) {
+		prefs(c).edit().putString(KEY_SCHEDULE, json).apply();
+	}
+
+	static JSONArray entries(Context c) {
+		try {
+			JSONArray a = new JSONObject(getSchedule(c)).optJSONArray("entries");
+			return a != null ? a : new JSONArray();
+		} catch (Exception e) {
+			return new JSONArray();
+		}
+	}
+
+	static String labelOf(String type) {
+		for (int i = 0; i < TYPE_NAMES_KEY.length; i++) {
+			if (TYPE_NAMES_KEY[i].equals(type)) {
+				return TYPE_NAMES[i];
+			}
+		}
+		return "Cartoon Hub";
+	}
+
+	private static boolean dayOk(JSONObject e, int isoDay) {
+		JSONArray days = e.optJSONArray("days");
+		if (days == null) {
+			return true;
+		}
+		for (int i = 0; i < days.length(); i++) {
+			if (days.optInt(i) == isoDay) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** schedule ထဲက နောက်ဆုံးရောက်မယ့် entry (နေ့ + အချိန်) ကို ရှာပြီး alarm တစ်ခုချိန်တယ်။ */
 	static void scheduleNext(Context c, int ignored) {
 		if (!isEnabled(c)) {
 			return;
 		}
+		JSONArray es = entries(c);
 		long now = System.currentTimeMillis();
-		for (int day = 0; day < 3; day++) {
-			for (int i = 0; i < SLOT_MINUTES.length; i++) {
+		long bestT = Long.MAX_VALUE;
+		String bestId = null;
+		String bestType = "";
+		String bestTime = "";
+		for (int day = 0; day < 8; day++) {
+			for (int i = 0; i < es.length(); i++) {
+				JSONObject e = es.optJSONObject(i);
+				if (e == null || !e.optBoolean("enabled", true)) {
+					continue;
+				}
+				String[] hm = e.optString("time", "").split(":");
+				if (hm.length < 2) {
+					continue;
+				}
+				int h;
+				int m;
+				try {
+					h = Integer.parseInt(hm[0].trim());
+					m = Integer.parseInt(hm[1].trim());
+				} catch (NumberFormatException ex) {
+					continue;
+				}
 				Calendar d = Calendar.getInstance(MMT);
 				d.setTimeInMillis(now);
 				d.add(Calendar.DAY_OF_MONTH, day);
-				d.set(Calendar.HOUR_OF_DAY, SLOT_MINUTES[i] / 60);
-				d.set(Calendar.MINUTE, SLOT_MINUTES[i] % 60);
-				d.set(Calendar.SECOND, FIRST_DELAY_SEC);
+				int dow = d.get(Calendar.DAY_OF_WEEK); // SUNDAY=1
+				int iso = dow == Calendar.SUNDAY ? 7 : dow - 1;
+				if (!dayOk(e, iso)) {
+					continue;
+				}
+				d.set(Calendar.HOUR_OF_DAY, h);
+				d.set(Calendar.MINUTE, m);
+				d.set(Calendar.SECOND, FIRST_DELAY_SEC + (i % 12) * SAME_TIME_GAP_SEC);
 				d.set(Calendar.MILLISECOND, 0);
-				if (d.getTimeInMillis() > now + 1000) {
-					setAlarm(c, d.getTimeInMillis(), i, 0);
-					return;
+				long t = d.getTimeInMillis();
+				if (t > now + 1000 && t < bestT) {
+					bestT = t;
+					bestId = e.optString("id", "");
+					bestType = e.optString("type", "");
+					bestTime = e.optString("time", "");
 				}
 			}
 		}
+		if (bestId == null) {
+			prefs(c).edit().remove("next_ms").apply();
+			log(c, "no upcoming entry");
+			return;
+		}
+		setAlarm(c, bestT, bestId, bestTime + " " + bestType, 0);
 	}
 
 	/** content မပေါ်သေးရင် ခဏနေ ပြန်မေးဖို့ */
-	static void scheduleRetry(Context c, int slot, int attempt) {
-		setAlarm(c, System.currentTimeMillis() + RETRY_DELAY_SEC * 1000L, slot, attempt);
+	static void scheduleRetry(Context c, String entryId, int attempt) {
+		setAlarm(c, System.currentTimeMillis() + RETRY_DELAY_SEC * 1000L, entryId, "", attempt);
 	}
 
 	static void cancel(Context c) {
 		AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
 		if (am != null) {
-			am.cancel(pending(c, 0, 0));
+			am.cancel(pending(c, "", 0));
 		}
 	}
 
@@ -112,16 +189,16 @@ final class Scheduler {
 		return prefs(c).getString("log", "");
 	}
 
-	private static void setAlarm(Context c, long triggerAtMs, int slot, int attempt) {
+	private static void setAlarm(Context c, long triggerAtMs, String entryId, String what, int attempt) {
 		AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
 		if (am == null) {
 			return;
 		}
-		PendingIntent pi = pending(c, slot, attempt);
-		prefs(c).edit().putLong("next_ms", triggerAtMs).putInt("next_slot", slot).putInt("next_try", attempt).apply();
+		PendingIntent pi = pending(c, entryId, attempt);
+		prefs(c).edit().putLong("next_ms", triggerAtMs).putString("next_entry", entryId).putInt("next_try", attempt).apply();
 		if (attempt == 0) {
 			log(c, "alarm set -> " + new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date(triggerAtMs))
-					+ " slot " + SLOT_LABELS[slot] + (canExact(c) ? " (exact)" : " (NOT exact)"));
+					+ " [" + what + "]" + (canExact(c) ? " (exact)" : " (NOT exact)"));
 		}
 		try {
 			if (canExact(c)) {
@@ -136,10 +213,10 @@ final class Scheduler {
 	}
 
 	// requestCode တူရင် အရင် alarm ကို အစားထိုးတာမို့ တစ်ချိန်မှာ alarm တစ်ခုပဲ ရှိမယ်
-	private static PendingIntent pending(Context c, int slot, int attempt) {
+	private static PendingIntent pending(Context c, String entryId, int attempt) {
 		Intent i = new Intent(c, SlotReceiver.class);
 		i.setAction(ACTION_TICK);
-		i.putExtra(EXTRA_SLOT, slot);
+		i.putExtra(EXTRA_SLOT, entryId);
 		i.putExtra(EXTRA_ATTEMPT, attempt);
 		int flags = PendingIntent.FLAG_UPDATE_CURRENT;
 		if (Build.VERSION.SDK_INT >= 23) {

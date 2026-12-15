@@ -4,25 +4,29 @@
       "id": "j-noodle-helmet",
       "title": "ဦးထုပ်မချွတ်ဘဲ ခေါက်ဆွဲစားမလို့",
       "caption": "ဦးထုပ်မချွတ်ဘဲ ခေါက်ဆွဲစားမလို့... ဘယ်လိုလုပ်မလဲ 😅",
-      "scene": "Astro sits at a small table with a bowl of noodles and chopsticks, trying to reach the noodles to his black visor but the helmet blocks it; the man sits opposite and watches, calmly sipping tea"
+      "scene": "Astro sits at a small table with a bowl of noodles and chopsticks, trying to reach the noodles to his black visor but the helmet blocks it; the man sits opposite and watches, calmly sipping tea",
+      "image_text": "ဦးထုပ်ချွတ်ဖို့ မေ့နေတယ်!"
     },
     {
       "id": "j-elevator",
       "title": "ဓာတ်လှေကားခလုတ်",
       "caption": "ခလုတ်ကို အပြင်းနှိပ်ရင် ပိုမြန်လာမယ်လို့ ထင်နေတာ 😂",
-      "scene": "Astro frantically pressing an elevator button many times with both hands while the man beside him stands calm with arms crossed, looking at him sideways"
+      "scene": "Astro frantically pressing an elevator button many times with both hands while the man beside him stands calm with arms crossed, looking at him sideways",
+      "image_text": "နှိပ်ရင် မြန်လာမယ်လို့ ထင်တာ"
     },
     {
       "id": "j-wifi",
       "title": "Wi-Fi နှေးတဲ့နေ့",
       "caption": "Wi-Fi နှေးတဲ့နေ့မှာ နှစ်ယောက်စလုံး ငြိမ်သွားတယ် 😭",
-      "scene": "The man and Astro both sit on a sofa staring at a big laptop screen showing a giant spinning loading circle, both with tired hopeless posture"
+      "scene": "The man and Astro both sit on a sofa staring at a big laptop screen showing a giant spinning loading circle, both with tired hopeless posture",
+      "image_text": "Wi-Fi နှေးတဲ့နေ့"
     },
     {
       "id": "j-umbrella",
       "title": "မိုးမရွာဘဲ ထီးဆောင်း",
       "caption": "ကြိုတင်ပြင်ဆင်တာပါ ဆိုပြီး အိမ်ထဲမှာတောင် ထီးဆောင်းတယ် ☂️",
-      "scene": "Astro holding an open umbrella indoors in a living room, proudly standing, while the man looks at him confused with a raised eyebrow"
+      "scene": "Astro holding an open umbrella indoors in a living room, proudly standing, while the man looks at him confused with a raised eyebrow",
+      "image_text": "ကြိုတင်ပြင်ဆင်ထားတာ!"
     }
   ],
   "english": [
@@ -69,7 +73,8 @@
         "The man licking the ice cream cone, the top scoop starts to slide off the cone",
         "The ice cream scoop falls through the air, both characters staring at it with wide eyes",
         "The scoop lands on the ground, the man sadly looks down while Astro pats his shoulder"
-      ]
+      ],
+      "image_text": "ရေခဲမုန့် ပြုတ်ကျသွားပြီ"
     },
     {
       "id": "a-rocket-nap",
@@ -80,7 +85,8 @@
         "Astro's helmet starts to droop forward, eyes of the visor not visible but body leaning",
         "Astro fully asleep leaning on the desk, the man tiptoeing with a finger on his lips",
         "The man places a small blanket over sleeping Astro with a gentle smile"
-      ]
+      ],
+      "image_text": "အလုပ်ချိန်မှာ အိပ်ငိုက်ရင်"
     },
     {
       "id": "a-selfie",
@@ -91,7 +97,8 @@
         "Astro sneaks into the photo making a silly pose with arms up behind the man",
         "The man looks at the phone screen and notices Astro, shocked face",
         "Both pose together happily for the selfie, Astro giving a thumbs up"
-      ]
+      ],
+      "image_text": "Selfie ရိုက်မယ်ဆိုပြီး..."
     }
   ]
 }

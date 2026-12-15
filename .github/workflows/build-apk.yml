@@ -1,5 +1,6 @@
 name: build-apk
 
+# Android APK (native notification plugin ပါ) ကို Gradle build နဲ့ ထုတ်တယ်။ Godot version ကို godot/ci/build_apk.sh ထဲမှာ pin ထားတယ်။
 on:
   workflow_dispatch:
   push:

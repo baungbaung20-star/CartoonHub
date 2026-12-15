@@ -36,6 +36,7 @@ public class SlotReceiver extends BroadcastReceiver {
 		String title = "";
 		String caption = "";
 		String image = "";
+		String type = "";
 	}
 
 	@Override
@@ -44,9 +45,9 @@ public class SlotReceiver extends BroadcastReceiver {
 			return;
 		}
 		final Context app = context.getApplicationContext();
-		final int slot = intent.getIntExtra(Scheduler.EXTRA_SLOT, 0);
+		final String slot = intent.getStringExtra(Scheduler.EXTRA_SLOT);
 		final int attempt = intent.getIntExtra(Scheduler.EXTRA_ATTEMPT, 0);
-		Scheduler.log(app, "fired " + Scheduler.SLOT_LABELS[slot] + " try " + attempt);
+		Scheduler.log(app, "fired " + slot + " try " + attempt);
 		final PendingResult pr = goAsync();
 		new Thread(new Runnable() {
 			@Override
@@ -63,7 +64,7 @@ public class SlotReceiver extends BroadcastReceiver {
 		}).start();
 	}
 
-	private void handle(Context app, int slot, int attempt) throws Exception {
+	private void handle(Context app, String slot, int attempt) throws Exception {
 		if (!Scheduler.isEnabled(app)) {
 			return;
 		}
@@ -88,10 +89,10 @@ public class SlotReceiver extends BroadcastReceiver {
 				if (!it.image.isEmpty()) {
 					pic = loadBitmap(baseUrl(manifestUrl) + "/" + it.image);
 				}
-				String title = Scheduler.SLOT_NAMES[slot] + " - " + it.title;
-				show(app, 1000 + slot, title, it.caption, pic);
+				String title = Scheduler.labelOf(it.type) + " - " + it.title;
+				show(app, 1000 + Math.abs(slot.hashCode() % 1000), title, it.caption, pic);
 				Scheduler.prefs(app).edit().putBoolean(key, true).apply();
-				Scheduler.log(app, "notified " + Scheduler.SLOT_LABELS[slot] + (pic != null ? " +pic" : ""));
+				Scheduler.log(app, "notified " + slot + (pic != null ? " +pic" : ""));
 			}
 			Scheduler.scheduleNext(app, 0);
 		} else {
@@ -100,7 +101,7 @@ public class SlotReceiver extends BroadcastReceiver {
 		}
 	}
 
-	private void retryOrNext(Context app, int slot, int attempt) {
+	private void retryOrNext(Context app, String slot, int attempt) {
 		if (attempt + 1 < Scheduler.MAX_ATTEMPTS) {
 			Scheduler.scheduleRetry(app, slot, attempt + 1);
 		} else {
@@ -149,7 +150,7 @@ public class SlotReceiver extends BroadcastReceiver {
 	}
 
 	/** ဒီနေ့ရဲ့ ဒီ slot content ပါရင် Item၊ မပါသေးရင် null */
-	private Item fetch(String manifestUrl, int slot, String today) throws Exception {
+	private Item fetch(String manifestUrl, String slot, String today) throws Exception {
 		String sep = manifestUrl.contains("?") ? "&" : "?";
 		byte[] raw = download(manifestUrl + sep + "t=" + System.currentTimeMillis(), 4000);
 		if (raw == null) {
@@ -167,16 +168,18 @@ public class SlotReceiver extends BroadcastReceiver {
 			if (row == null) {
 				continue;
 			}
-			if (!Scheduler.SLOT_KEYS[slot].equals(row.optString("slot", ""))) {
+			// ဒီ schedule entry အတွက် ဒီနေ့ ထုတ်ထားတဲ့ item ကိုပဲ ယူတယ်
+			if (!slot.equals(row.optString("schedule_id", ""))) {
 				continue;
 			}
-			if (!row.optString("created", "").startsWith(today)) {
+			if (!today.equals(row.optString("scheduled_date", ""))) {
 				continue;
 			}
 			Item it = new Item();
 			it.title = row.optString("title", "");
 			it.caption = row.optString("caption", "");
 			it.image = row.optString("image", "");
+			it.type = row.optString("slot", "");
 			return it;
 		}
 		return null;

@@ -1,18 +1,23 @@
 name: content
 
+# Every 15 minutes: look at config/schedule.json (edited from the phone app).
+# If an entry is due (about to happen in the next 90 min and not generated yet) -> generate it.
+# Most runs stop right after the "plan" step (nothing due), so they are cheap.
 on:
   schedule:
-    - cron: "30 0 * * *"
-    - cron: "30 2 * * *"
-    - cron: "30 4 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
-      slot:
-        description: "Slot to generate"
-        required: true
-        default: joke
+      mode:
+        description: "due = follow schedule.json, manual = generate one item now"
         type: choice
-        options: [joke, english, animation]
+        default: manual
+        options: [manual, due]
+      slot:
+        description: "manual mode: content type"
+        type: choice
+        default: joke
+        options: [joke, english, animation, random]
       dry_run:
         description: "Placeholder images, no Cloudflare calls"
         type: boolean
@@ -28,46 +33,52 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decide slot
-        id: slot
+      - name: Plan
+        id: plan
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"
+            echo "due=true" >> "$GITHUB_OUTPUT"
           else
-            case "${{ github.event.schedule }}" in
-              "30 0 * * *") echo "slot=joke" >> "$GITHUB_OUTPUT" ;;
-              "30 2 * * *") echo "slot=english" >> "$GITHUB_OUTPUT" ;;
-              "30 4 * * *") echo "slot=animation" >> "$GITHUB_OUTPUT" ;;
-            esac
+            python3 generator/generate.py --plan
           fi
 
       - uses: actions/setup-python@v5
+        if: steps.plan.outputs.due == 'true'
         with:
           python-version: "3.12"
 
       - name: Install tools
+        if: steps.plan.outputs.due == 'true'
         run: |
           pip install pillow
-          sudo apt-get update -y && sudo apt-get install -y ffmpeg
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core libfribidi0 libraqm0
+          fc-list :lang=my | head -3 || true
 
       - name: Generate
+        if: steps.plan.outputs.due == 'true'
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           DRY=""
           if [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
-          python generator/generate.py --slot "${{ steps.slot.outputs.slot }}" $DRY
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "manual" ]; then
+            python generator/generate.py --slot "${{ inputs.slot }}" $DRY
+          else
+            python generator/generate.py --due $DRY
+          fi
 
       - name: Commit content
+        if: steps.plan.outputs.due == 'true'
         run: |
           git config user.name "cartoon-hub-bot"
           git config user.email "bot@users.noreply.github.com"
           git add content
-          git commit -m "content: ${{ steps.slot.outputs.slot }} $(date -u +%F)" || echo "nothing to commit"
+          git commit -m "content: $(date -u +%FT%H:%MZ)" || echo "nothing to commit"
           git pull --rebase origin "${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"

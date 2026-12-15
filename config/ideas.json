@@ -1,1 +1,97 @@
-
+{
+  "joke": [
+    {
+      "id": "j-noodle-helmet",
+      "title": "ဦးထုပ်မချွတ်ဘဲ ခေါက်ဆွဲစားမလို့",
+      "caption": "ဦးထုပ်မချွတ်ဘဲ ခေါက်ဆွဲစားမလို့... ဘယ်လိုလုပ်မလဲ 😅",
+      "scene": "Astro sits at a small table with a bowl of noodles and chopsticks, trying to reach the noodles to his black visor but the helmet blocks it; the man sits opposite and watches, calmly sipping tea"
+    },
+    {
+      "id": "j-elevator",
+      "title": "ဓာတ်လှေကားခလုတ်",
+      "caption": "ခလုတ်ကို အပြင်းနှိပ်ရင် ပိုမြန်လာမယ်လို့ ထင်နေတာ 😂",
+      "scene": "Astro frantically pressing an elevator button many times with both hands while the man beside him stands calm with arms crossed, looking at him sideways"
+    },
+    {
+      "id": "j-wifi",
+      "title": "Wi-Fi နှေးတဲ့နေ့",
+      "caption": "Wi-Fi နှေးတဲ့နေ့မှာ နှစ်ယောက်စလုံး ငြိမ်သွားတယ် 😭",
+      "scene": "The man and Astro both sit on a sofa staring at a big laptop screen showing a giant spinning loading circle, both with tired hopeless posture"
+    },
+    {
+      "id": "j-umbrella",
+      "title": "မိုးမရွာဘဲ ထီးဆောင်း",
+      "caption": "ကြိုတင်ပြင်ဆင်တာပါ ဆိုပြီး အိမ်ထဲမှာတောင် ထီးဆောင်းတယ် ☂️",
+      "scene": "Astro holding an open umbrella indoors in a living room, proudly standing, while the man looks at him confused with a raised eyebrow"
+    }
+  ],
+  "english": [
+    {
+      "id": "e-hungry",
+      "title": "I'm hungry.",
+      "english": "I'm hungry.",
+      "meaning": "ငါ ဗိုက်ဆာတယ်။",
+      "caption": "ဗိုက်ဆာတယ်ဆိုတာ English လိုပြောကြည့်ရအောင်!",
+      "scene": "The man holding his stomach with a sad hungry expression while Astro holds up an empty bowl next to him"
+    },
+    {
+      "id": "e-morning",
+      "title": "Good morning!",
+      "english": "Good morning!",
+      "meaning": "မင်္ဂလာနံနက်ခင်းပါ။",
+      "caption": "မနက်ခင်း နှုတ်ဆက်ရင် ဒီလိုပြောပါ",
+      "scene": "The man and Astro waving happily to each other in front of a bright rising sun on a sunny morning street"
+    },
+    {
+      "id": "e-busstop",
+      "title": "Where is the bus stop?",
+      "english": "Where is the bus stop?",
+      "meaning": "ဘတ်စ်ကားမှတ်တိုင် ဘယ်မှာလဲ။",
+      "caption": "လမ်းမေးတဲ့အခါ အသုံးဝင်တဲ့ စာကြောင်း",
+      "scene": "The man pointing questioningly down a street while Astro looks at a small bus stop sign in the distance"
+    },
+    {
+      "id": "e-tired",
+      "title": "I'm tired.",
+      "english": "I'm tired.",
+      "meaning": "ငါ ပင်ပန်းတယ်။",
+      "caption": "ပင်ပန်းတယ်ဆိုတာ English လို ဘယ်လိုပြောမလဲ",
+      "scene": "The man slumped sleepily on a chair with droopy eyes while Astro gently fans him with a small paper fan"
+    }
+  ],
+  "animation": [
+    {
+      "id": "a-ice-cream",
+      "title": "ရေခဲမုန့်ပြုတ်ကျ",
+      "caption": "ရေခဲမုန့် ကောင်းကောင်းမစားလိုက်ရဘူး 🍦",
+      "frames": [
+        "The man happily holding a big ice cream cone, Astro standing next to him smiling",
+        "The man licking the ice cream cone, the top scoop starts to slide off the cone",
+        "The ice cream scoop falls through the air, both characters staring at it with wide eyes",
+        "The scoop lands on the ground, the man sadly looks down while Astro pats his shoulder"
+      ]
+    },
+    {
+      "id": "a-rocket-nap",
+      "title": "အိပ်ငိုက်နေတဲ့ Astro",
+      "caption": "အလုပ်ချိန်မှာ အိပ်ငိုက်ရင် ဒီလိုပဲ 😴",
+      "frames": [
+        "Astro standing at a desk in front of a laptop looking focused, the man next to him",
+        "Astro's helmet starts to droop forward, eyes of the visor not visible but body leaning",
+        "Astro fully asleep leaning on the desk, the man tiptoeing with a finger on his lips",
+        "The man places a small blanket over sleeping Astro with a gentle smile"
+      ]
+    },
+    {
+      "id": "a-selfie",
+      "title": "Selfie ရိုက်ချင်သူ",
+      "caption": "Selfie ရိုက်မယ်ဆိုပြီး နောက်ကွယ်က ဘာတွေဖြစ်နေလဲ 📱",
+      "frames": [
+        "The man holds a phone up for a selfie, smiling, Astro standing behind him",
+        "Astro sneaks into the photo making a silly pose with arms up behind the man",
+        "The man looks at the phone screen and notices Astro, shocked face",
+        "Both pose together happily for the selfie, Astro giving a thumbs up"
+      ]
+    }
+  ]
+}

@@ -1,1 +1,73 @@
+name: content
 
+on:
+  schedule:
+    - cron: "30 0 * * *"
+    - cron: "30 2 * * *"
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Slot to generate"
+        required: true
+        default: joke
+        type: choice
+        options: [joke, english, animation]
+      dry_run:
+        description: "Placeholder images, no Cloudflare calls"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: content
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide slot
+        id: slot
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ github.event.schedule }}" in
+              "30 0 * * *") echo "slot=joke" >> "$GITHUB_OUTPUT" ;;
+              "30 2 * * *") echo "slot=english" >> "$GITHUB_OUTPUT" ;;
+              "30 4 * * *") echo "slot=animation" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          pip install pillow
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg
+
+      - name: Generate
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          DRY=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          python generator/generate.py --slot "${{ steps.slot.outputs.slot }}" $DRY
+
+      - name: Commit content
+        run: |
+          git config user.name "cartoon-hub-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add content
+          git commit -m "content: ${{ steps.slot.outputs.slot }} $(date -u +%F)" || echo "nothing to commit"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"

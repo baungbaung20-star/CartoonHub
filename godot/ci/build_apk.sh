@@ -49,31 +49,10 @@ echo "== Install Android Gradle build template + native plugin =="
 mkdir -p android/build
 unzip -q -o "$TPL_DIR/android_source.zip" -d android/build
 cp "$TPL_DIR/version.txt" android/.build_version
-# Template ထဲက Java package "com.godot.game" ကို App ကိုယ်ပိုင် package နဲ့ အစားထိုး
-# (ဖုန်းအချို့က "game" ပါတဲ့ အမည်ကြည့်ပြီး Game လို့ ခန့်မှန်းတတ်လို့)
-NEWPKG_DIR=android/build/src/main/java/com/cartoonhub/app
-mkdir -p "$NEWPKG_DIR"
-echo "-- template layout (debug) --"
-find android/build -maxdepth 6 \( -name 'GodotApp*' -o -name 'build.gradle*' -o -name 'config.gradle*' -o -name 'AndroidManifest.xml' \) | sort
-# 4.8 template မှာ GodotApp ဖိုင်နေရာ/ဆိုင်ရာ (.java/.kt) ပြောင်းနိုင်လို့ ရှာပြီးမှ ရွှေ့တယ်
-GA="$(find android/build -type f \( -name 'GodotApp.java' -o -name 'GodotApp.kt' \) | head -n1 || true)"
-if [ -n "$GA" ]; then
-  echo "GodotApp found: $GA"
-  OLD_DIR="$(dirname "$GA")"
-  # GodotApp တစ်ခုတည်းမဟုတ်ဘဲ (GodotAppLauncher စတဲ့) ဒီ folder ထဲက ဖိုင်အားလုံးကို ရွှေ့ - မရွှေ့ရင် manifest က class ရှာမတွေ့လို့ ပိတ်သွားတတ်
-  for f in "$OLD_DIR"/*; do
-    [ -f "$f" ] && mv "$f" "$NEWPKG_DIR/" && echo "moved $(basename "$f")"
-  done
-  find android/build/src -type d -empty -delete 2>/dev/null || true
-else
-  echo "WARNING: GodotApp.java/.kt not found - skipping class move (package rename only)"
-fi
-# namespace / applicationId / manifest ထဲက com.godot.game ကို အကုန် အစားထိုး (gradle, kts, xml, java, kt)
-grep -rl "com\.godot\.game" android/build --include=*.gradle --include=*.kts --include=*.xml --include=*.java --include=*.kt --include=*.properties 2>/dev/null | while read -r f; do
-  sed -i 's/com\.godot\.game/com.cartoonhub.app/g' "$f"
-done
-grep -rn "com.cartoonhub.app" android/build --include=*.gradle --include=*.kts --include=AndroidManifest.xml | head -10 || true
-echo "remaining com.godot.game refs:"; grep -rn "com.godot.game" android/build --include=*.gradle --include=*.kts --include=*.xml --include=*.java --include=*.kt || true
+# NOTE: Godot 4.8 editor က launcher activity (com.godot.game.GodotApp / GodotAppLauncher) ကို export တဲ့အခါ
+# နာမည်အသေနဲ့ ကိုယ်တိုင်ထည့်တယ်။ template ထဲက package ကို ပြောင်း/ရွှေ့ရင် activity ၂ စုံဖြစ်ပြီး
+# icon ၂ ခုပေါ်၊ တစ်ခုက class မရှိလို့ ပိတ်သွားတယ်။ ဒါကြောင့် 4.8 မှာ rename မလုပ်ပါ (stock အတိုင်းထား)။
+# App ရဲ့ package (applicationId) ကိုတော့ export preset ရဲ့ package/unique_name က သတ်မှတ်တယ်။
 touch android/build/.gdignore
 mkdir -p android/build/src/main/java/com/cartoonhub/app
 cp android_plugin/java/com/cartoonhub/app/*.java android/build/src/main/java/com/cartoonhub/app/

@@ -129,6 +129,41 @@ def cf_text(system, user, model):
         return ""
 
 
+# ---- Gemini (Personal-News-App ထဲကလိုပဲ) - မြန်မာစာ ပိုကောင်း
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_MODELS = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or
+    "gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m.strip()]
+
+_ZERO_RE = re.compile("(?<=[\u1000-\u1021\u102b-\u103e])\u1040|\u1040(?=[\u1000-\u1021\u102b-\u103e])")
+_MARKS_RE = re.compile("[\u102b-\u102f\u1030\u1031\u103b-\u103e]{2,}")
+_MARK_RANK = {"\u103b": 1, "\u103c": 2, "\u103d": 3, "\u103e": 4, "\u1031": 5, "\u102c": 6, "\u102b": 6,
+              "\u102d": 7, "\u102e": 7, "\u102f": 8, "\u1030": 8}
+
+
+def normalize_my(text):
+    """AI မြန်မာစာမှာ အဖြစ်များတဲ့ အမှား (၀ နဲ့ ဝ ရောတာ၊ mark အစဉ်မှား၊ zero-width) ပြင်။"""
+    if not isinstance(text, str):
+        return text
+    text = text.replace("\u200b", "").replace("\ufeff", "").replace("\u200c", "")
+    text = _ZERO_RE.sub("\u101d", text)
+    return _MARKS_RE.sub(lambda m: "".join(sorted(m.group(0), key=_MARK_RANK.__getitem__)), text).strip()
+
+
+def gemini_text(system, user, model):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = {"systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}}
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
+        "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            data = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Gemini {model} HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
+    return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+
+
 def burmese_ok(*texts):
     """Zawgyi (သို့) ပျက်နေတဲ့ မြန်မာစာကို ငြင်းပယ်။ Unicode မြန်မာစာက U+1000-1059 ပဲသုံး၊ Zawgyi က U+105A-1097 ကိုပါ သုံးတယ်။"""
     for t in texts:
@@ -174,10 +209,15 @@ def ai_idea(kind, chars, trends):
     system = ("You write content for a cartoon page. Characters: " + names + ". "
               "Reply with ONE JSON object only. 'scene' and 'frames' are in English (they are image prompts). "
               "'title', 'caption', 'image_text' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
-    system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural spoken Burmese, no spelling mistakes."
-    for model in TEXT_MODELS:
+    system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural spoken Burmese, no spelling mistakes. Use Western digits 0-9 only, never the Myanmar digit zero as the letter wa."
+    chain = [("gemini", m) for m in (GEMINI_MODELS if GEMINI_KEY else [])] + [("cf", m) for m in TEXT_MODELS]
+    for kind_api, model in chain:
         try:
-            idea = extract_json(cf_text(system, task, model))
+            raw = gemini_text(system, task, model) if kind_api == "gemini" else cf_text(system, task, model)
+            idea = extract_json(raw)
+            for k in ("title", "caption", "image_text", "meaning"):
+                if k in idea:
+                    idea[k] = normalize_my(idea[k])
             idea["id"] = f"ai-{dt.datetime.now(MMT):%Y%m%d%H%M}"
             if kind == "animation" and len(idea.get("frames", [])) != 4:
                 continue
@@ -186,10 +226,10 @@ def ai_idea(kind, chars, trends):
             if not burmese_ok(idea.get("title"), idea.get("caption"), idea.get("image_text"), idea.get("meaning")):
                 print(f"[warn] {model}: Burmese looks broken (Zawgyi?) - trying next", file=sys.stderr)
                 continue
-            print(f"[info] idea from {model}")
+            print(f"[info] idea from {kind_api}:{model}")
             return idea
         except Exception as e:  # noqa: BLE001
-            print(f"[warn] AI idea failed with {model}: {e}", file=sys.stderr)
+            print(f"[warn] AI idea failed with {model}: {str(e)[:200]}", file=sys.stderr)
     return None
 
 

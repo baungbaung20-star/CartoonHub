@@ -67,6 +67,52 @@ func _setup_notify() -> void:
 		notify_plugin.setEnabled(true)
 
 
+# ------------------------------------------------------------------ touch scrolling
+# Button/Panel တွေပေါ်ကနေ ဆွဲရင် Godot ရဲ့ ပင်ကိုယ် ScrollContainer drag က မစတတ်လို့
+# (ခလုတ်က event ကိုယူလိုက်တယ်) ဘယ်နေရာကဆွဲဆွဲ အပေါ်အောက် scroll ဖြစ်အောင် ကိုယ်ပိုင် handler သုံးတယ်။
+
+var _drag_target: ScrollContainer = null
+var _drag_vel: float = 0.0
+var _touching: bool = false
+
+
+func _vscroll(sc: ScrollContainer) -> void:
+	sc.add_to_group("vscroll")
+	sc.scroll_deadzone = 1000000  # ပင်ကိုယ် drag-scroll ကို ပိတ် (ကိုယ်ပိုင်ပဲ သုံး၊ mouse wheel ကတော့ ရ)
+
+
+func _scroll_at(pos: Vector2) -> ScrollContainer:
+	var list := get_tree().get_nodes_in_group("vscroll")
+	for i in range(list.size() - 1, -1, -1):
+		var sc := list[i] as ScrollContainer
+		if sc.is_visible_in_tree() and sc.get_global_rect().has_point(pos):
+			return sc
+	return null
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		_touching = t.pressed
+		if t.pressed:
+			_drag_target = _scroll_at(t.position)
+			_drag_vel = 0.0
+	elif event is InputEventScreenDrag and _drag_target != null and is_instance_valid(_drag_target):
+		var d := event as InputEventScreenDrag
+		_drag_target.scroll_vertical -= int(d.relative.y)
+		_drag_vel = d.velocity.y
+
+
+func _process(delta: float) -> void:
+	if _touching or _drag_target == null or not is_instance_valid(_drag_target):
+		return
+	if absf(_drag_vel) < 30.0:
+		_drag_vel = 0.0
+		return
+	_drag_target.scroll_vertical -= int(_drag_vel * delta)
+	_drag_vel *= pow(0.04, delta)  # ~၁ စက္ကန့်လောက်မှာ ရပ်
+
+
 # ------------------------------------------------------------------ theme & helpers
 
 func _make_theme() -> Theme:
@@ -258,6 +304,7 @@ func _build_feed_page() -> Control:
 	_style_chips()
 
 	var scroll := ScrollContainer.new()
+	_vscroll(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_feed_box = VBoxContainer.new()
@@ -426,6 +473,7 @@ func _play_video(it: Dictionary, frame: PanelContainer, btn: Button) -> void:
 
 func _build_schedule_page() -> Control:
 	var scroll := ScrollContainer.new()
+	_vscroll(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -651,6 +699,7 @@ func _open_editor(idx: int) -> void:
 	outer.add_child(_label("အချိန်ဇယား အသစ်" if is_new else "အချိန်ဇယား ပြင်မယ်", 32, C_TEXT))
 
 	var sc := ScrollContainer.new()
+	_vscroll(sc)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(sc)
@@ -791,6 +840,7 @@ func _choice_row(keys: Array, namer: Callable, state: Dictionary, key: String) -
 
 func _build_settings_page() -> Control:
 	var scroll := ScrollContainer.new()
+	_vscroll(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -892,6 +942,7 @@ func _open_status() -> void:
 	card.add_child(v)
 	v.add_child(_label("Notification status", 32, C_TEXT))
 	var sc := ScrollContainer.new()
+	_vscroll(sc)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var info := _label(str(notify_plugin.getStatus()), 22, C_OK)

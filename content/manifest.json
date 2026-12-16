@@ -2,6 +2,23 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-17-s1797373206",
+      "idea_id": "a-selfie",
+      "schedule_id": "s1797373206",
+      "scheduled_date": "2026-12-17",
+      "scheduled_time": "05:30",
+      "slot": "animation",
+      "type": "video",
+      "title": "Selfie ရိုက်ချင်သူ",
+      "caption": "Selfie ရိုက်မယ်ဆိုပြီး နောက်ကွယ်က ဘာတွေဖြစ်နေလဲ 📱",
+      "hashtags": "#Animation #ကာတွန်း #ဟာသ",
+      "created": "2026-12-17T03:27:13+06:30",
+      "image_text": "Selfie ရိုက်မယ်ဆိုပြီး...",
+      "image": "2026/12/17/0327-s1797373206-f1.jpg",
+      "video_mp4": "2026/12/17/0327-s1797373206.mp4",
+      "video_ogv": "2026/12/17/0327-s1797373206.ogv"
+    },
+    {
       "id": "2026-12-16-s1797373256",
       "idea_id": "j-noodle-helmet",
       "schedule_id": "s1797373256",
@@ -91,5 +108,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-16T21:16:18+06:30"
+  "updated": "2026-12-17T03:27:26+06:30"
 }

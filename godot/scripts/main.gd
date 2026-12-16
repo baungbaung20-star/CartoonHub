@@ -313,12 +313,14 @@ func _build_card(it: Dictionary) -> Control:
 
 	# image / video frame with rounded corners
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(0, 600)
+	frame.custom_minimum_size = Vector2(0, 400)
+	# ပုံက စတုရန်း - ကျယ်သလောက် အမြင့်ကိုလိုက်ပြင် (ဖြတ်မပြတော့ဘဲ ပုံအပြည့်ပြ၊ အောက်က စာမပြတ်အောင်)
+	frame.resized.connect(func() -> void: frame.custom_minimum_size.y = frame.size.x)
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	frame.add_theme_stylebox_override("panel", _flat(C_SURFACE2, 24))
 	var tex := TextureRect.new()
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	frame.add_child(tex)
 	v.add_child(frame)
 	_load_image_into(tex, str(it.get("image", "")))

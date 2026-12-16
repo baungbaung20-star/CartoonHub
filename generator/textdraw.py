@@ -11,7 +11,14 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont, features
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# repo ထဲ generator/fonts/ ကို Pyidaungsu (ဒါမှမဟုတ် တခြား Myanmar Unicode) .ttf ထည့်ထားရင် အဲဒါကို ဦးစားပေးသုံးမယ်
 BURMESE_CANDIDATES = [
+    os.path.join(_HERE, "fonts", "Pyidaungsu-Bold.ttf"),
+    os.path.join(_HERE, "fonts", "Pyidaungsu-2.5.3_Bold.ttf"),
+    os.path.join(_HERE, "fonts", "Pyidaungsu-Regular.ttf"),
+    os.path.join(_HERE, "fonts", "Pyidaungsu-2.5.3_Regular.ttf"),
+    os.path.join(_HERE, "fonts", "Pyidaungsu.ttf"),
     "/usr/share/fonts/truetype/noto/NotoSansMyanmar-Bold.ttf",
     "/usr/share/fonts/truetype/noto/NotoSansMyanmar-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansMyanmar-Bold.ttf",

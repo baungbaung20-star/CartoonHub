@@ -31,7 +31,7 @@ MANIFEST = os.path.join(CONTENT, "manifest.json")
 MMT = dt.timezone(dt.timedelta(hours=6, minutes=30))
 MAX_ITEMS = 80
 TYPES = ["joke", "english", "animation"]
-LOOKAHEAD_MIN = 90     # start generating this long before the scheduled time
+LOOKAHEAD_MIN = 210     # start generating this long before the scheduled time
 LATE_MIN = 360         # still generate if the run was late (feed still gets it)
 
 IMAGE_MODEL = os.environ.get("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")

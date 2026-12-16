@@ -97,6 +97,16 @@ public class SlotReceiver extends BroadcastReceiver {
 			Scheduler.scheduleNext(app, 0);
 		} else {
 			Scheduler.log(app, "no content yet (" + detail + ")");
+			// အချိန်အတိအကျ တက်ဖို့: content မရသေးရင်လည်း ပထမအကြိမ်မှာ စာသားသက်သက် Notification ကို ချက်ချင်းပြ။
+			// content ရလာရင် id တူတဲ့ Notification ကို ပုံနဲ့ အစားထိုးမယ်။
+			String pkey = "p_" + today + "_" + slot;
+			if (!Scheduler.prefs(app).getBoolean(pkey, false)
+					&& !Scheduler.prefs(app).getBoolean("n_" + today + "_" + slot, false)) {
+				show(app, 1000 + Math.abs(slot.hashCode() % 1000), "Cartoon Hub",
+						"အချိန်ရောက်ပြီ - content ထုတ်နေဆဲ၊ ခဏနေရင် ပုံပါလာမယ်", null);
+				Scheduler.prefs(app).edit().putBoolean(pkey, true).apply();
+				Scheduler.log(app, "placeholder shown " + slot);
+			}
 			retryOrNext(app, slot, attempt);
 		}
 	}

@@ -2,6 +2,38 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-16-s3",
+      "idea_id": "e-morning",
+      "schedule_id": "s3",
+      "scheduled_date": "2026-12-16",
+      "scheduled_time": "12:50",
+      "slot": "english",
+      "type": "image",
+      "title": "Good morning!",
+      "caption": "မနက်ခင်း နှုတ်ဆက်ရင် ဒီလိုပြောပါ",
+      "hashtags": "#EnglishLesson #ကာတွန်း #English",
+      "created": "2026-12-16T14:05:27+06:30",
+      "english": "Good morning!",
+      "meaning": "မင်္ဂလာနံနက်ခင်းပါ။",
+      "image": "2026/12/16/1405-s3.jpg"
+    },
+    {
+      "id": "2026-12-16-s2",
+      "idea_id": "e-tired",
+      "schedule_id": "s2",
+      "scheduled_date": "2026-12-16",
+      "scheduled_time": "09:15",
+      "slot": "english",
+      "type": "image",
+      "title": "I'm tired.",
+      "caption": "ပင်ပန်းတယ်ဆိုတာ English လို ဘယ်လိုပြောမလဲ",
+      "hashtags": "#EnglishLesson #ကာတွန်း #English",
+      "created": "2026-12-16T14:05:20+06:30",
+      "english": "I'm tired.",
+      "meaning": "ငါ ပင်ပန်းတယ်။",
+      "image": "2026/12/16/1405-s2.jpg"
+    },
+    {
       "id": "2026-12-16-manual-joke",
       "idea_id": "ai-202612160940",
       "schedule_id": "manual-joke",
@@ -29,5 +61,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-16T09:40:10+06:30"
+  "updated": "2026-12-16T14:05:29+06:30"
 }

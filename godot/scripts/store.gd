@@ -220,31 +220,47 @@ func push_schedule() -> void:
 		return
 	_pushing = true
 	sync_state.emit(true, "GitHub ကို ပို့နေတယ်...")
-	var sha := ""
-	var got: Array = await _gh_request(_api_url(info) + "?ref=" + str(info["branch"]), HTTPClient.METHOD_GET, "")
-	if got[0] == HTTPRequest.RESULT_SUCCESS and got[1] == 200:
-		var d: Variant = JSON.parse_string((got[2] as PackedByteArray).get_string_from_utf8())
-		if typeof(d) == TYPE_DICTIONARY:
-			sha = str((d as Dictionary).get("sha", ""))
-	elif got[1] == 401 or got[1] == 403:
-		_pushing = false
-		sync_state.emit(false, "Token မမှန်ဘူး/ခွင့်ပြုချက်မလုံလောက်ဘူး (HTTP %d)" % got[1])
-		return
-	var payload := {
-		"message": "schedule: update from app",
-		"content": Marshalls.utf8_to_base64(schedule_json()),
-		"branch": info["branch"],
-	}
-	if sha != "":
-		payload["sha"] = sha
-	var put: Array = await _gh_request(_api_url(info), HTTPClient.METHOD_PUT, JSON.stringify(payload))
+	var last_msg := ""
+	var ok := false
+	var status := 0
+	for attempt in range(2):
+		# နောက်ဆုံး sha ကို အမြဲ အသစ်ယူ (cache မဖြစ်အောင် query ထပ်ထည့်)
+		var sha := ""
+		var got: Array = await _gh_request(_api_url(info) + "?ref=%s&_=%d" % [info["branch"], Time.get_ticks_msec()], HTTPClient.METHOD_GET, "")
+		if got[0] == HTTPRequest.RESULT_SUCCESS and got[1] == 200:
+			var d: Variant = JSON.parse_string((got[2] as PackedByteArray).get_string_from_utf8())
+			if typeof(d) == TYPE_DICTIONARY:
+				sha = str((d as Dictionary).get("sha", ""))
+		elif got[1] == 401 or got[1] == 403:
+			_pushing = false
+			sync_state.emit(false, "Token မမှန်ဘူး/ခွင့်ပြုချက်မလုံလောက်ဘူး (HTTP %d) - Contents: Read and write လို" % got[1])
+			return
+		var payload := {
+			"message": "schedule: update from app",
+			"content": Marshalls.utf8_to_base64(schedule_json()),
+			"branch": info["branch"],
+		}
+		if sha != "":
+			payload["sha"] = sha
+		var put: Array = await _gh_request(_api_url(info), HTTPClient.METHOD_PUT, JSON.stringify(payload))
+		status = put[1]
+		if put[0] == HTTPRequest.RESULT_SUCCESS and (put[1] == 200 or put[1] == 201):
+			ok = true
+			break
+		var pd: Variant = JSON.parse_string((put[2] as PackedByteArray).get_string_from_utf8())
+		var gm := ""
+		if typeof(pd) == TYPE_DICTIONARY:
+			gm = str((pd as Dictionary).get("message", ""))
+		last_msg = "GET=%s sha=%s | %s" % [str(got[1]), "yes" if sha != "" else "no", gm.left(90)]
+		if put[1] != 409 and put[1] != 422:
+			break
 	_pushing = false
-	if put[0] == HTTPRequest.RESULT_SUCCESS and (put[1] == 200 or put[1] == 201):
+	if ok:
 		schedule_dirty = false
 		save_settings()
 		sync_state.emit(true, "GitHub ကို သိမ်းပြီးပြီ")
 	else:
-		sync_state.emit(false, "GitHub သိမ်းလို့မရဘူး (HTTP %d) - token ခွင့်ပြုချက် (Contents: Read and write) စစ်ပါ" % put[1])
+		sync_state.emit(false, "GitHub သိမ်းလို့မရဘူး (HTTP %d) %s" % [status, last_msg])
 	if _push_again:
 		_push_again = false
 		push_schedule()

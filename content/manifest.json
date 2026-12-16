@@ -2,6 +2,22 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-17-s2",
+      "idea_id": "e-hungry",
+      "schedule_id": "s2",
+      "scheduled_date": "2026-12-17",
+      "scheduled_time": "09:15",
+      "slot": "english",
+      "type": "image",
+      "title": "I'm hungry.",
+      "caption": "ဗိုက်ဆာတယ်ဆိုတာ English လိုပြောကြည့်ရအောင်!",
+      "hashtags": "#EnglishLesson #ကာတွန်း #English",
+      "created": "2026-12-17T05:46:01+06:30",
+      "english": "I'm hungry.",
+      "meaning": "ငါ ဗိုက်ဆာတယ်။",
+      "image": "2026/12/17/0546-s2.jpg"
+    },
+    {
       "id": "2026-12-17-s1797373206",
       "idea_id": "a-selfie",
       "schedule_id": "s1797373206",
@@ -108,5 +124,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-17T03:27:26+06:30"
+  "updated": "2026-12-17T05:46:02+06:30"
 }

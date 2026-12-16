@@ -35,7 +35,9 @@ LOOKAHEAD_MIN = 90     # start generating this long before the scheduled time
 LATE_MIN = 360         # still generate if the run was late (feed still gets it)
 
 IMAGE_MODEL = os.environ.get("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
-TEXT_MODEL = os.environ.get("CF_TEXT_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")
+# Burmese ကောင်းတဲ့ model ကို အရင်စမ်း၊ မရရင် နောက်တစ်ခု၊ နောက်ဆုံး pool idea
+TEXT_MODELS = [m for m in os.environ.get(
+    "CF_TEXT_MODELS", "@cf/google/gemma-3-12b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast").split(",") if m]
 
 
 def load_json(name, default=None):
@@ -113,12 +115,31 @@ def cf_image(prompt, out_path):
     Image.open(out_path).convert("RGB").resize((768, 768)).save(out_path, quality=90)
 
 
-def cf_text(system, user):
-    data = cf_post(TEXT_MODEL, {
+def cf_text(system, user, model):
+    data = cf_post(model, {
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "max_tokens": 700,
     })
-    return (data.get("result") or {}).get("response", "")
+    res = data.get("result") or {}
+    if res.get("response"):
+        return res["response"]
+    try:  # OpenAI-style reply
+        return res["choices"][0]["message"]["content"] or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def burmese_ok(*texts):
+    """Zawgyi (သို့) ပျက်နေတဲ့ မြန်မာစာကို ငြင်းပယ်။ Unicode မြန်မာစာက U+1000-1059 ပဲသုံး၊ Zawgyi က U+105A-1097 ကိုပါ သုံးတယ်။"""
+    for t in texts:
+        if not t:
+            continue
+        for ch in str(t):
+            if 0x105A <= ord(ch) <= 0x109F and ord(ch) not in (0x109F,):
+                return False
+        if re.search(r"(^|\s)[\u1031\u103B\u103C]", str(t)):  # ေ/ျ/ြ နဲ့ စတာ = Zawgyi ပုံစံ
+            return False
+    return True
 
 
 def extract_json(text):
@@ -153,17 +174,23 @@ def ai_idea(kind, chars, trends):
     system = ("You write content for a cartoon page. Characters: " + names + ". "
               "Reply with ONE JSON object only. 'scene' and 'frames' are in English (they are image prompts). "
               "'title', 'caption', 'image_text' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
-    try:
-        idea = extract_json(cf_text(system, task))
-        idea["id"] = f"ai-{dt.datetime.now(MMT):%Y%m%d%H%M}"
-        if kind == "animation" and len(idea.get("frames", [])) != 4:
-            return None
-        if kind != "animation" and not idea.get("scene"):
-            return None
-        return idea
-    except Exception as e:  # noqa: BLE001
-        print(f"[warn] AI idea failed, using pool: {e}", file=sys.stderr)
-        return None
+    system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural spoken Burmese, no spelling mistakes."
+    for model in TEXT_MODELS:
+        try:
+            idea = extract_json(cf_text(system, task, model))
+            idea["id"] = f"ai-{dt.datetime.now(MMT):%Y%m%d%H%M}"
+            if kind == "animation" and len(idea.get("frames", [])) != 4:
+                continue
+            if kind != "animation" and not idea.get("scene"):
+                continue
+            if not burmese_ok(idea.get("title"), idea.get("caption"), idea.get("image_text"), idea.get("meaning")):
+                print(f"[warn] {model}: Burmese looks broken (Zawgyi?) - trying next", file=sys.stderr)
+                continue
+            print(f"[info] idea from {model}")
+            return idea
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] AI idea failed with {model}: {e}", file=sys.stderr)
+    return None
 
 
 # ---------------------------------------------------------------- images

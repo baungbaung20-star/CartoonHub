@@ -72,8 +72,10 @@ def _runs(text):
     runs = []
     for ch in text:
         b = bool(_MY.match(ch))
-        if ch in " .,!?-:;'\"()" and runs:
-            b = runs[-1][0]
+        if ch == " " and runs:
+            b = runs[-1][0]          # space stays with the previous run
+        elif ch in ".,!?-:;'\"()/&+%":
+            b = False                # Latin punctuation: Noto Sans Myanmar has no glyph for these (shows a box)
         if runs and runs[-1][0] == b:
             runs[-1][1] += ch
         else:

@@ -84,6 +84,23 @@
       "text_size": "auto",
       "time": "21:10",
       "type": "joke"
+    },
+    {
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "enabled": true,
+      "id": "s1797491236",
+      "text_pos": "bottom",
+      "text_size": "auto",
+      "time": "13:50",
+      "type": "english"
     }
   ],
   "timezone": "Asia/Yangon"

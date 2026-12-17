@@ -16,6 +16,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.SimpleDateFormat;
@@ -107,7 +110,48 @@ public class SlotReceiver extends BroadcastReceiver {
 				Scheduler.prefs(app).edit().putBoolean(pkey, true).apply();
 				Scheduler.log(app, "placeholder shown " + slot);
 			}
+			// အချိန်ရောက်တာနဲ့ GitHub ကို content ထုတ်ခိုင်း (cron စောင့်စရာမလို)၊ တစ်ရက် entry တစ်ခုကို တစ်ခါပဲ
+			String dkey = "d_" + today + "_" + slot;
+			if (!Scheduler.prefs(app).getBoolean(dkey, false)) {
+				Scheduler.prefs(app).edit().putBoolean(dkey, true).apply();
+				triggerGenerate(app, manifestUrl);
+			}
 			retryOrNext(app, slot, attempt);
+		}
+	}
+
+	/** manifest URL (raw.githubusercontent.com/OWNER/REPO/BRANCH/...) ကနေ repo သိပြီး workflow_dispatch ခေါ် */
+	private void triggerGenerate(Context app, String manifestUrl) {
+		try {
+			String token = Scheduler.prefs(app).getString("gh_token", "");
+			if (token.isEmpty()) {
+				Scheduler.log(app, "no github token - cannot trigger generate");
+				return;
+			}
+			Matcher m = Pattern.compile("raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/").matcher(manifestUrl);
+			if (!m.find()) {
+				Scheduler.log(app, "cannot parse repo from manifest url");
+				return;
+			}
+			String api = "https://api.github.com/repos/" + m.group(1) + "/" + m.group(2)
+					+ "/actions/workflows/content.yml/dispatches";
+			HttpURLConnection c = (HttpURLConnection) new URL(api).openConnection();
+			c.setRequestMethod("POST");
+			c.setConnectTimeout(8000);
+			c.setReadTimeout(8000);
+			c.setDoOutput(true);
+			c.setRequestProperty("Authorization", "Bearer " + token);
+			c.setRequestProperty("Accept", "application/vnd.github+json");
+			c.setRequestProperty("Content-Type", "application/json");
+			c.setRequestProperty("User-Agent", "cartoon-hub");
+			byte[] body = ("{\"ref\":\"" + m.group(3) + "\",\"inputs\":{\"mode\":\"due\"}}").getBytes("UTF-8");
+			OutputStream os = c.getOutputStream();
+			os.write(body);
+			os.close();
+			Scheduler.log(app, "trigger generate -> HTTP " + c.getResponseCode());
+			c.disconnect();
+		} catch (Throwable t) {
+			Scheduler.log(app, "trigger generate failed: " + t);
 		}
 	}
 

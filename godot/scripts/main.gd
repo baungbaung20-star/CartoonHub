@@ -62,6 +62,7 @@ func _setup_notify() -> void:
 		return
 	notify_plugin = Engine.get_singleton("CartoonNotify")
 	notify_plugin.setManifestUrl(Store.manifest_url)
+	notify_plugin.setGithubToken(Store.gh_token)
 	notify_plugin.setSchedule(Store.schedule_json())
 	if notify_plugin.isEnabled():
 		notify_plugin.setEnabled(true)
@@ -888,6 +889,7 @@ func _save_settings() -> void:
 	Store.save_settings()
 	if notify_plugin != null:
 		notify_plugin.setManifestUrl(Store.manifest_url)
+		notify_plugin.setGithubToken(Store.gh_token)
 	_toast("Saved")
 	Store.refresh()
 	if Store.gh_token != "":

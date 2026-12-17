@@ -43,6 +43,16 @@ public class NotifyPlugin extends GodotPlugin {
 		Scheduler.prefs(a).edit().putString(Scheduler.KEY_MANIFEST, url).apply();
 	}
 
+	/** GitHub token (Actions ခွင့်ပါရင်) - alarm အချိန်ရောက်တာနဲ့ content ထုတ်ခိုင်းဖို့ */
+	@UsedByGodot
+	public void setGithubToken(String token) {
+		Activity a = getActivity();
+		if (a == null) {
+			return;
+		}
+		Scheduler.prefs(a).edit().putString("gh_token", token == null ? "" : token.trim()).apply();
+	}
+
 	/** app က schedule JSON ({"entries":[...]}) ပို့တယ်။ သိမ်းပြီး alarm ပြန်ချိန်တယ်။ */
 	@UsedByGodot
 	public void setSchedule(String json) {

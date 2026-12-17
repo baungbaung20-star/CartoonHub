@@ -2,6 +2,22 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-17-s3",
+      "idea_id": "e-busstop",
+      "schedule_id": "s3",
+      "scheduled_date": "2026-12-17",
+      "scheduled_time": "12:50",
+      "slot": "english",
+      "type": "image",
+      "title": "Where is the bus stop?",
+      "caption": "လမ်းမေးတဲ့အခါ အသုံးဝင်တဲ့ စာကြောင်း",
+      "hashtags": "#EnglishLesson #ကာတွန်း #English",
+      "created": "2026-12-17T09:31:31+06:30",
+      "english": "Where is the bus stop?",
+      "meaning": "ဘတ်စ်ကားမှတ်တိုင် ဘယ်မှာလဲ။",
+      "image": "2026/12/17/0931-s3.jpg"
+    },
+    {
       "id": "2026-12-17-s2",
       "idea_id": "e-hungry",
       "schedule_id": "s2",
@@ -124,5 +140,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-17T05:46:02+06:30"
+  "updated": "2026-12-17T09:31:34+06:30"
 }

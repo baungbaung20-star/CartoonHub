@@ -200,6 +200,7 @@ func _api_headers() -> PackedStringArray:
 
 func _gh_request(url: String, method: int, body: String) -> Array:
 	var req := HTTPRequest.new()
+	req.timeout = 15.0  # VPN မပါရင် GitHub မရောက်တာ ကြာကြာမစောင့်ဘဲ အမြန် error ပြ
 	add_child(req)
 	var err := req.request(url, _api_headers(), method, body)
 	if err != OK:
@@ -260,7 +261,10 @@ func push_schedule() -> void:
 		save_settings()
 		sync_state.emit(true, "GitHub ကို သိမ်းပြီးပြီ")
 	else:
-		sync_state.emit(false, "GitHub သိမ်းလို့မရဘူး (HTTP %d) %s" % [status, last_msg])
+		if status == 0:
+			sync_state.emit(false, "GitHub ကို မရောက်ဘူး (အင်တာနက်/VPN စစ်ပါ - မြန်မာမှာ GitHub API ကို VPN လိုနိုင်)")
+		else:
+			sync_state.emit(false, "GitHub သိမ်းလို့မရဘူး (HTTP %d) %s" % [status, last_msg])
 	if _push_again:
 		_push_again = false
 		push_schedule()

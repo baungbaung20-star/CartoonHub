@@ -61,7 +61,7 @@
         6,
         7
       ],
-      "enabled": true,
+      "enabled": false,
       "id": "s1797373206",
       "text_pos": "bottom",
       "text_size": "auto",
@@ -78,7 +78,7 @@
         6,
         7
       ],
-      "enabled": true,
+      "enabled": false,
       "id": "s1797373256",
       "text_pos": "bottom",
       "text_size": "auto",

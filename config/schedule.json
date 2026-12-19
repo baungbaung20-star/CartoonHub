@@ -27,7 +27,7 @@
         6,
         7
       ],
-      "enabled": false,
+      "enabled": true,
       "id": "s2",
       "text_pos": "bottom",
       "text_size": "auto",

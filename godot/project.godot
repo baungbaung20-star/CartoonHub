@@ -12,6 +12,7 @@ config/icon="res://assets/characters.jpg"
 [autoload]
 
 Store="*res://scripts/store.gd"
+Data="*res://scripts/data_store.gd"
 
 [display]
 

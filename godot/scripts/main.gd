@@ -48,6 +48,7 @@ func _ready() -> void:
 	Store.refresh()
 	_push_schedule_to_plugin()
 	Store.sync_schedule_on_start()
+	Data.refresh_all()
 	var t := Timer.new()
 	t.wait_time = 1.0
 	t.autostart = true
@@ -204,7 +205,7 @@ func _build_ui() -> void:
 	var stack := Control.new()
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(stack)
-	_pages = [_build_feed_page(), _build_schedule_page(), _build_settings_page()]
+	_pages = [_build_feed_page(), _build_schedule_page(), _build_data_page(), _build_settings_page()]
 	for p in _pages:
 		p.set_anchors_preset(Control.PRESET_FULL_RECT)
 		stack.add_child(p)
@@ -259,7 +260,7 @@ func _build_nav() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	bar.add_child(row)
-	var names := ["Feed", "Schedule", "Settings"]
+	var names := ["Feed", "Schedule", "Data", "Settings"]
 	for i in names.size():
 		var b := _button(names[i], false, 72)
 		b.pressed.connect(_show_page.bind(i))
@@ -862,6 +863,33 @@ func _build_settings_page() -> Control:
 	var repo_txt := "Repo: %s/%s (%s)" % [info.get("owner", "?"), info.get("repo", "?"), info.get("branch", "?")] if not info.is_empty() else "Repo ကို Manifest URL ကနေ မသိနိုင်ပါ"
 	v.add_child(_label(repo_txt + "\nToken: GitHub → Settings → Developer settings → Fine-grained tokens → ဒီ repo တစ်ခုတည်း၊ Contents: Read and write။", 20, C_MUTED))
 
+	v.add_child(_label("AI ဘယ်ကနေ ထုတ်မလဲ (Generation sources)", 26, C_MUTED))
+	v.add_child(_label("တစ်ခုတည်းရွေးရင် အဲဒါပဲသုံး၊ များများရွေးရင် ရွေးထားတာတွေထဲက random။ အားလုံးရွေးရင် Random။ စည်းမျဉ်းတွေကိုတော့ အမြဲသုံးမယ်။ Data မရှိရင် တခြားရွေးထားတာ၊ မရှိရင် AI 100%။ (သိမ်းရင် VPN လို)", 20, C_MUTED))
+	var src_names := {"keys": "Key / ခေါင်းစဉ်", "examples": "နမူနာ", "drafts": "ဟာသအကြမ်း", "free": "AI 100% (free)"}
+	var src_boxes: Dictionary = {}
+	for sk in Data.SOURCES:
+		var cb := CheckBox.new()
+		cb.text = src_names[sk]
+		cb.add_theme_font_size_override("font_size", 26)
+		cb.custom_minimum_size = Vector2(0, 64)
+		cb.button_pressed = sk in Data.settings.get("sources", Data.SOURCES)
+		cb.toggled.connect(func(_p: bool) -> void:
+			var sel: Array = []
+			for k in Data.SOURCES:
+				if (src_boxes[k] as CheckBox).button_pressed:
+					sel.append(k)
+			if sel.is_empty():
+				(src_boxes[sk] as CheckBox).set_pressed_no_signal(true)
+				_toast("အနည်းဆုံး တစ်ခုရွေးပါ")
+				return
+			Data.set_sources(sel))
+		src_boxes[sk] = cb
+		v.add_child(cb)
+	Data.changed.connect(func(k: String) -> void:
+		if k == "generation":
+			for sk2 in Data.SOURCES:
+				(src_boxes[sk2] as CheckBox).set_pressed_no_signal(sk2 in Data.settings.get("sources", Data.SOURCES)))
+
 	var save := _button("Save", true)
 	save.pressed.connect(_save_settings)
 	v.add_child(save)
@@ -869,6 +897,12 @@ func _build_settings_page() -> Control:
 	clear.pressed.connect(_clear_cache)
 	v.add_child(clear)
 	return scroll
+
+
+func _build_data_page() -> Control:
+	var pg: VBoxContainer = preload("res://scripts/data_page.gd").new()
+	pg.setup(self)
+	return pg
 
 
 func _line(text: String) -> LineEdit:
@@ -894,6 +928,7 @@ func _save_settings() -> void:
 	Store.refresh()
 	if Store.gh_token != "":
 		Store.sync_schedule_on_start()
+	Data.refresh_all()
 
 
 func _clear_cache() -> void:

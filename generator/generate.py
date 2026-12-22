@@ -272,7 +272,7 @@ def ai_idea(kind, chars, extras):
     names = ", ".join(c["name"] for c in chars["characters"].values())
     if kind == "joke":
         task = ("One-panel silent comedy with two characters: a young man and an astronaut. "
-                "Keys: title, caption (supporting post text), image_text (the punchline drawn on the picture, max 40 characters), scene.")
+                "Keys: title, caption (supporting post text), image_text (the COMPLETE joke drawn on the picture: setup then punchline, in 1-2 short lines separated by a newline, max 90 characters in total; never only the setup, the punchline must be readable in the picture), scene (what the two characters visibly do to show the punchline).")
     elif kind == "english":
         task = ("A beginner English lesson for Burmese speakers: one short everyday sentence. "
                 "Keys: title, english, meaning, caption (supporting post text), scene.")

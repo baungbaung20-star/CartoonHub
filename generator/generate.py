@@ -37,7 +37,7 @@ LATE_MIN = 360         # still generate if the run was late (feed still gets it)
 IMAGE_MODEL = os.environ.get("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 # Burmese ကောင်းတဲ့ model ကို အရင်စမ်း၊ မရရင် နောက်တစ်ခု၊ နောက်ဆုံး pool idea
 TEXT_MODELS = [m for m in os.environ.get(
-    "CF_TEXT_MODELS", "@cf/google/gemma-3-12b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast").split(",") if m]
+    "CF_TEXT_MODELS", "@cf/meta/llama-3.3-70b-instruct-fp8-fast").split(",") if m]
 
 
 def load_json(name, default=None):
@@ -121,8 +121,11 @@ def cf_text(system, user, model):
         "max_tokens": 700,
     })
     res = data.get("result") or {}
-    if res.get("response"):
-        return res["response"]
+    resp = res.get("response")
+    if isinstance(resp, (dict, list)):  # model က JSON object ကို တန်းပြန်လာတတ်တယ်
+        return json.dumps(resp, ensure_ascii=False)
+    if resp:
+        return resp
     try:  # OpenAI-style reply
         return res["choices"][0]["message"]["content"] or ""
     except Exception:  # noqa: BLE001

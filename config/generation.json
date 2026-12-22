@@ -8,5 +8,6 @@
   "rule_groups": [
     "default"
   ],
-  "examples_n": 4
+  "examples_n": 4,
+  "max_chars": 90
 }

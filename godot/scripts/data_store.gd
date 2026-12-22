@@ -11,7 +11,7 @@ const SOURCES := ["keys", "examples", "drafts", "free"]
 const DIRTY_PATH := "user://data_dirty.json"
 
 var docs: Dictionary = {}      # kind -> {"version":1,"items":[...], ...}
-var settings: Dictionary = {"sources": ["keys", "examples", "drafts", "free"], "rule_groups": ["default"], "examples_n": 4}
+var settings: Dictionary = {"sources": ["keys", "examples", "drafts", "free"], "rule_groups": ["default"], "examples_n": 4, "max_chars": 90}
 var used_drafts: Array = []    # content/used_drafts.json (generator ကရေးတာ၊ app က ဖတ်ရုံ)
 var dirty: Dictionary = {}     # "keys" | ... | "generation" -> true
 var _busy: Dictionary = {}
@@ -72,7 +72,7 @@ func _clean_settings(g: Dictionary) -> Dictionary:
 	var groups: Array = g.get("rule_groups", ["default"]) as Array
 	if groups.is_empty():
 		groups = ["default"]
-	return {"sources": src, "rule_groups": groups, "examples_n": int(g.get("examples_n", 4))}
+	return {"sources": src, "rule_groups": groups, "examples_n": int(g.get("examples_n", 4)), "max_chars": clampi(int(g.get("max_chars", 90)), 20, 300)}
 
 
 # ------------------------------------------------------------------ remote (read)
@@ -163,6 +163,15 @@ func delete_item(kind: String, id: String) -> void:
 
 func set_sources(src: Array) -> void:
 	settings["sources"] = src
+	_write_json(_local_path("generation"), settings)
+	dirty["generation"] = true
+	_save_dirty()
+	changed.emit("generation")
+	_push("generation")
+
+
+func set_max_chars(n: int) -> void:
+	settings["max_chars"] = clampi(n, 20, 300)
 	_write_json(_local_path("generation"), settings)
 	dirty["generation"] = true
 	_save_dirty()

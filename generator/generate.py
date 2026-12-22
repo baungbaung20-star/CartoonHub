@@ -215,7 +215,8 @@ def gen_settings():
     cfg = load_json("generation.json", {}) or {}
     srcs = [x for x in cfg.get("sources", SOURCES) if x in SOURCES] or ["free"]
     return {"sources": srcs, "rule_groups": cfg.get("rule_groups", ["default"]) or ["default"],
-            "examples_n": int(cfg.get("examples_n", 4) or 4)}
+            "examples_n": int(cfg.get("examples_n", 4) or 4),
+            "max_chars": max(20, min(300, int(cfg.get("max_chars", 90) or 90)))}
 
 
 def used_draft_ids():
@@ -252,7 +253,7 @@ def pick_source(kind, st):
 def build_extras(kind, st):
     """source ရွေး၊ rules + (topic|examples|draft) ကို ထုတ်ပေး။"""
     source = pick_source(kind, st)
-    extras = {"source": source, "rules": [], "topic": None, "examples": [], "draft": None}
+    extras = {"source": source, "max_chars": st.get("max_chars", 90), "rules": [], "topic": None, "examples": [], "draft": None}
     extras["rules"] = [r["text"] for r in load_items("rules")
                        if type_ok(r, kind) and r.get("group", "default") in st["rule_groups"]]
     if source == "keys":
@@ -272,7 +273,7 @@ def ai_idea(kind, chars, extras):
     names = ", ".join(c["name"] for c in chars["characters"].values())
     if kind == "joke":
         task = ("One-panel silent comedy with two characters: a young man and an astronaut. "
-                "Keys: title, caption (supporting post text), image_text (the COMPLETE joke drawn on the picture: setup then punchline, in 1-2 short lines separated by a newline, max 90 characters in total; never only the setup, the punchline must be readable in the picture), scene (what the two characters visibly do to show the punchline).")
+                "Keys: title, caption (supporting post text), image_text (the COMPLETE joke drawn on the picture: setup then punchline, in 1-2 short lines separated by a newline, max " + str(extras.get("max_chars", 90)) + " characters in total; never only the setup, the punchline must be readable in the picture), scene (what the two characters visibly do to show the punchline).")
     elif kind == "english":
         task = ("A beginner English lesson for Burmese speakers: one short everyday sentence. "
                 "Keys: title, english, meaning, caption (supporting post text), scene.")

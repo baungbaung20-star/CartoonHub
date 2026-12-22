@@ -890,6 +890,22 @@ func _build_settings_page() -> Control:
 			for sk2 in Data.SOURCES:
 				(src_boxes[sk2] as CheckBox).set_pressed_no_signal(sk2 in Data.settings.get("sources", Data.SOURCES)))
 
+	v.add_child(_label("ပုံထဲက စာအများဆုံး စာလုံးရေ (GitHub နဲ့ တူတူ)", 24, C_MUTED))
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 10)
+	var mlab := _label(str(Data.settings.get("max_chars", 90)), 32, C_TEXT, false)
+	mlab.custom_minimum_size = Vector2(100, 0)
+	mlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bump := func(delta: int) -> void:
+		Data.set_max_chars(int(Data.settings.get("max_chars", 90)) + delta)
+	mrow.add_child(_stepper_btn("-10", func() -> void: bump.call(-10)))
+	mrow.add_child(mlab)
+	mrow.add_child(_stepper_btn("+10", func() -> void: bump.call(10)))
+	v.add_child(mrow)
+	Data.changed.connect(func(k2: String) -> void:
+		if k2 == "generation":
+			mlab.text = str(Data.settings.get("max_chars", 90)))
+
 	var save := _button("Save", true)
 	save.pressed.connect(_save_settings)
 	v.add_child(save)

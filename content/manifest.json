@@ -2,6 +2,21 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-22-manual-joke",
+      "idea_id": "ai-202612221704",
+      "schedule_id": "manual-joke",
+      "scheduled_date": "2026-12-22",
+      "scheduled_time": "17:04",
+      "slot": "joke",
+      "type": "image",
+      "title": "စားခင်းမှာ ဖုန်းကို ဘာကြောင့် လုပ်နေတယ်",
+      "caption": "စားခင်းမှာ ဖုန်းကို လုပ်နေကြဆဲ",
+      "hashtags": "#ကာတွန်း #ဟာသ #မြန်မာ",
+      "created": "2026-12-22T17:04:00+06:30",
+      "image_text": "ဓာတ်ပုံ",
+      "image": "2026/12/22/1704-manual-joke.jpg"
+    },
+    {
       "id": "2026-12-22-s1797500193",
       "idea_id": "j-umbrella",
       "schedule_id": "s1797500193",
@@ -266,5 +281,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-22T15:11:31+06:30"
+  "updated": "2026-12-22T17:04:03+06:30"
 }

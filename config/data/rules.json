@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "r1",
+      "text": "image_text ကို မြန်မာလို တိုတိုပီပီ (စာလုံး ၄၀ အောက်) ရေးပါ",
+      "type": "all",
+      "group": "default",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    },
+    {
+      "id": "r2",
+      "text": "နိုင်ငံရေး၊ ဘာသာရေး၊ ကိုယ်ထိလက်ရောက် အကြမ်းဖက်တာ မပါရ",
+      "type": "all",
+      "group": "default",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    },
+    {
+      "id": "r3",
+      "text": "နောက်ဆုံးမှာ မမျှော်လင့်တဲ့ အဖြေ (punchline) တစ်ခု ပါရမယ်",
+      "type": "joke",
+      "group": "default",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    }
+  ],
+  "_note": "စည်းမျဉ်း - ဟာသတိုင်းမှာ အမြဲထည့်မယ်။ group ကို generation.json ရဲ့ rule_groups နဲ့ ရွေးသုံးနိုင် (ဥပမာ နောက်ပိုင်း 'long')"
+}

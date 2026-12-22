@@ -1,0 +1,12 @@
+{
+  "sources": [
+    "keys",
+    "examples",
+    "drafts",
+    "free"
+  ],
+  "rule_groups": [
+    "default"
+  ],
+  "examples_n": 4
+}

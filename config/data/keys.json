@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "k1",
+      "text": "ဖုန်းအားကုန်သွားတာ",
+      "type": "joke",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    },
+    {
+      "id": "k2",
+      "text": "ဝိုင်ဖိုင် နှေးတာ",
+      "type": "joke",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    },
+    {
+      "id": "k3",
+      "text": "at the airport",
+      "type": "english",
+      "enabled": true,
+      "created": "2026-12-22T11:10:39Z"
+    }
+  ],
+  "_note": "Key / ခေါင်းစဉ် - AI က ဒီထဲက တစ်ခုကို ယူပြီး ရေးမယ်။ type = joke|english|animation|all"
+}

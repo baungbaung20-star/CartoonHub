@@ -196,22 +196,102 @@ def pick_pool_idea(kind, manifest):
     return random.choice(fresh or pool)
 
 
-def ai_idea(kind, chars, trends):
+# ---------------------------------------------------------------- user data (Admin panel ကနေ ထည့်တာ)
+
+USED_DRAFTS = os.path.join(CONTENT, "used_drafts.json")
+SOURCES = ["keys", "examples", "drafts", "free"]
+
+
+def load_items(name):
+    data = load_json(f"data/{name}.json", {}) or {}
+    return [i for i in data.get("items", []) if isinstance(i, dict) and i.get("text") and i.get("enabled", True)]
+
+
+def type_ok(item, kind):
+    return item.get("type", "all") in ("all", kind)
+
+
+def gen_settings():
+    cfg = load_json("generation.json", {}) or {}
+    srcs = [x for x in cfg.get("sources", SOURCES) if x in SOURCES] or ["free"]
+    return {"sources": srcs, "rule_groups": cfg.get("rule_groups", ["default"]) or ["default"],
+            "examples_n": int(cfg.get("examples_n", 4) or 4)}
+
+
+def used_draft_ids():
+    try:
+        with open(USED_DRAFTS, encoding="utf-8") as f:
+            return set(json.load(f).get("used", []))
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def mark_draft_used(draft_id):
+    ids = sorted(used_draft_ids() | {draft_id})
+    os.makedirs(CONTENT, exist_ok=True)
+    with open(USED_DRAFTS, "w", encoding="utf-8") as f:
+        json.dump({"used": ids}, f, ensure_ascii=False, indent=1)
+
+
+def pick_source(kind, st):
+    """ရွေးထားတဲ့ source တွေထဲက data ရှိတာကို ကျပန်းရွေး၊ ဘာမှမရှိရင် free။"""
+    ok = []
+    used = used_draft_ids()
+    for s_ in st["sources"]:
+        if s_ == "keys" and any(type_ok(i, kind) for i in load_items("keys")):
+            ok.append(s_)
+        elif s_ == "examples" and any(type_ok(i, kind) for i in load_items("examples")):
+            ok.append(s_)
+        elif s_ == "drafts" and any(type_ok(i, kind) and i.get("id") not in used for i in load_items("drafts")):
+            ok.append(s_)
+        elif s_ == "free":
+            ok.append(s_)
+    return random.choice(ok) if ok else "free"
+
+
+def build_extras(kind, st):
+    """source ရွေး၊ rules + (topic|examples|draft) ကို ထုတ်ပေး။"""
+    source = pick_source(kind, st)
+    extras = {"source": source, "rules": [], "topic": None, "examples": [], "draft": None}
+    extras["rules"] = [r["text"] for r in load_items("rules")
+                       if type_ok(r, kind) and r.get("group", "default") in st["rule_groups"]]
+    if source == "keys":
+        extras["topic"] = random.choice([i for i in load_items("keys") if type_ok(i, kind)])["text"]
+    elif source == "examples":
+        pool = [i["text"] for i in load_items("examples") if type_ok(i, kind)]
+        extras["examples"] = random.sample(pool, min(st["examples_n"], len(pool)))
+    elif source == "drafts":
+        used = used_draft_ids()
+        d = random.choice([i for i in load_items("drafts") if type_ok(i, kind) and i.get("id") not in used])
+        extras["draft"] = d
+    return extras
+
+
+def ai_idea(kind, chars, extras):
     """New idea from the text model, or None on any failure (we then use the pool)."""
     names = ", ".join(c["name"] for c in chars["characters"].values())
     if kind == "joke":
-        extra = f" Base it loosely on this everyday trend: {random.choice(trends)}." if trends else ""
-        task = ("One-panel silent comedy with two characters: a young man and an astronaut." + extra +
-                " Keys: title, caption (supporting post text), image_text (the punchline drawn on the picture, max 40 characters), scene.")
+        task = ("One-panel silent comedy with two characters: a young man and an astronaut. "
+                "Keys: title, caption (supporting post text), image_text (the punchline drawn on the picture, max 40 characters), scene.")
     elif kind == "english":
         task = ("A beginner English lesson for Burmese speakers: one short everyday sentence. "
                 "Keys: title, english, meaning, caption (supporting post text), scene.")
     else:
         task = ("A 4-frame silent mini story. Keys: title, caption (supporting post text), "
                 "image_text (short title drawn on the frames, max 30 characters), frames (array of exactly 4 short scene descriptions).")
+    if extras.get("topic"):
+        task += f" The idea must be about this topic: {extras['topic']}."
+    if extras.get("examples"):
+        task += (" Here are examples of the style, tone and length the author likes. Imitate the style but write something NEW, never copy:\n- "
+                 + "\n- ".join(extras["examples"]))
+    if extras.get("draft"):
+        task += (" The author wrote this rough draft. Keep its core idea, fix spelling, tighten it, and complete all keys from it:\n"
+                 + extras["draft"]["text"])
     system = ("You write content for a cartoon page. Characters: " + names + ". "
               "Reply with ONE JSON object only. 'scene' and 'frames' are in English (they are image prompts). "
               "'title', 'caption', 'image_text' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
+    if extras.get("rules"):
+        system += " Rules you MUST follow: " + " | ".join(extras["rules"]) + "."
     system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural spoken Burmese, no spelling mistakes. Use Western digits 0-9 only, never the Myanmar digit zero as the letter wa."
     chain = [("gemini", m) for m in (GEMINI_MODELS if GEMINI_KEY else [])] + [("cf", m) for m in TEXT_MODELS]
     for kind_api, model in chain:
@@ -305,8 +385,13 @@ def generate_one(kind, entry, dry, chars, manifest):
     type_cfg = chars["types"][kind]
     idea = None
     if not dry:
-        trends = (load_json("trends.json", {}) or {}).get("trends", [])
-        idea = ai_idea(kind, chars, trends)
+        extras = build_extras(kind, gen_settings())
+        idea = ai_idea(kind, chars, extras)
+        if idea is not None:
+            idea["source"] = extras["source"]
+            if extras.get("draft"):
+                mark_draft_used(extras["draft"]["id"])
+                idea["draft_id"] = extras["draft"]["id"]
     if idea is None:
         idea = pick_pool_idea(kind, manifest)
 
@@ -330,6 +415,7 @@ def generate_one(kind, entry, dry, chars, manifest):
         "caption": idea.get("caption", ""),
         "hashtags": type_cfg["hashtags"],
         "created": now.isoformat(timespec="seconds"),
+        "source": idea.get("source", "pool"),
     }
     if kind == "english":
         item["english"] = idea["english"]

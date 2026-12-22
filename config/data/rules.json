@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 1.0,
   "items": [
     {
       "id": "r1",
@@ -24,6 +24,14 @@
       "group": "default",
       "enabled": true,
       "created": "2026-12-22T11:10:39Z"
+    },
+    {
+      "id": "r1797947220639",
+      "text": "ကိုယ့်ကိုယ်ကို အထင်ကြီးအောင်ပြောပြီး၊ စင်စစ် ကိုယ်ဆူံရှုံးသွားတာ။",
+      "type": "joke",
+      "enabled": true,
+      "created": "2026-12-22T13:47:00Z",
+      "group": "default"
     }
   ],
   "_note": "စည်းမျဉ်း - ဟာသတိုင်းမှာ အမြဲထည့်မယ်။ group ကို generation.json ရဲ့ rule_groups နဲ့ ရွေးသုံးနိုင် (ဥပမာ နောက်ပိုင်း 'long')"

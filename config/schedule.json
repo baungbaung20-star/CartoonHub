@@ -10,7 +10,7 @@
         6,
         7
       ],
-      "enabled": false,
+      "enabled": true,
       "id": "s1",
       "text_pos": "bottom",
       "text_size": "auto",
@@ -27,7 +27,7 @@
         6,
         7
       ],
-      "enabled": false,
+      "enabled": true,
       "id": "s2",
       "text_pos": "bottom",
       "text_size": "auto",
@@ -44,7 +44,7 @@
         6,
         7
       ],
-      "enabled": false,
+      "enabled": true,
       "id": "s3",
       "text_pos": "bottom",
       "text_size": "auto",

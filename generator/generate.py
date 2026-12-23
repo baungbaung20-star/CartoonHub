@@ -273,13 +273,13 @@ def ai_idea(kind, chars, extras):
     names = ", ".join(c["name"] for c in chars["characters"].values())
     if kind == "joke":
         task = ("One-panel silent comedy with two characters: a young man and an astronaut. "
-                "Keys: title, caption (supporting post text), image_text (the COMPLETE joke drawn on the picture: setup then punchline, in 1-2 short lines separated by a newline, max " + str(extras.get("max_chars", 90)) + " characters in total; never only the setup, the punchline must be readable in the picture), scene (what the two characters visibly do to show the punchline).")
+                "Keys: title, caption (supporting post text), image_text (the COMPLETE joke drawn on the picture: setup then punchline, in 1-2 short lines separated by a newline, max " + str(extras.get("max_chars", 90)) + " characters in total; never only the setup, the punchline must be readable in the picture), scene (what the two characters visibly do to show the punchline, AND the full setting/background of the place where it happens, described in detail: location, objects, time of day, mood).")
     elif kind == "english":
         task = ("A beginner English lesson for Burmese speakers: one short everyday sentence. "
-                "Keys: title, english, meaning, caption (supporting post text), scene.")
+                "Keys: title, english, meaning, caption (supporting post text), scene (characters' action AND a detailed setting/background that fits the sentence).")
     else:
         task = ("A 4-frame silent mini story. Keys: title, caption (supporting post text), "
-                "image_text (short title drawn on the frames, max 30 characters), frames (array of exactly 4 short scene descriptions).")
+                "image_text (short title drawn on the frames, max 30 characters), frames (array of exactly 4 short scene descriptions, each including the setting/background of that moment).")
     if extras.get("topic"):
         task += f" The idea must be about this topic: {extras['topic']}."
     if extras.get("examples"):
@@ -321,8 +321,10 @@ def ai_idea(kind, chars, extras):
 
 def build_prompt(chars, scene):
     c = chars["characters"]
+    bg = chars.get("background") or {}
+    bg_txt = f" Background: {bg['hint']}" if bg.get("mode", "scene") == "scene" and bg.get("hint") else ""
     return (f"{scene}. Characters: {c['man']['prompt']}; and {c['astro']['prompt']}. "
-            f"Style: {chars['style']}. {chars['negative_note']}")
+            f"Style: {chars['style']}.{bg_txt} {chars['negative_note']}")
 
 
 def make_placeholder(path, label, seed):

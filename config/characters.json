@@ -1,5 +1,5 @@
 {
-  "style": "3D clay vinyl toy render, soft studio lighting, smooth matte surfaces, minimal clean soft beige background, full body, cute cartoon, high quality",
+  "style": "3D clay vinyl toy render, soft studio lighting, smooth matte surfaces, full body, cute cartoon, high quality",
   "characters": {
     "man": {
       "name": "ကိုညို",
@@ -24,5 +24,10 @@
       "label": "Animation အတို",
       "hashtags": "#Animation #ကာတွန်း #ဟာသ"
     }
+  },
+  "background": {
+    "mode": "scene",
+    "note": "scene = AI ဇာတ်ကွက်အလိုက် နောက်ခံကို 100% ကိုင်တွယ်။ နောက်ပိုင်း category/input ထည့်ချင်ရင် mode ကို ပြောင်းပါ။",
+    "hint": "Fully detailed environment and background that matches the story and the joke, in the same 3D clay vinyl style, background chosen freely by the scene."
   }
 }

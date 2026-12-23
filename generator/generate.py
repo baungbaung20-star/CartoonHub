@@ -190,7 +190,7 @@ GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 # (အားနည်းတဲ့ model နဲ့ ဟာသညံ့ထုတ်ပြီး ပုံ quota မဖြုန်းအောင်)။ STRICT=0 ဆိုရင် အရင်လို fallback တွေအကုန်သုံး။
 STRICT = os.environ.get("GEMINI_STRICT", "1") != "0"
 GEMINI_MODELS = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or
-    "gemini-3.8-flash,gemini-3.5-flash" + ("" if STRICT else ",gemini-3.1-flash-lite,gemini-2.5-flash-lite")).split(",") if m.strip()]
+    "gemini-3.8-flash,gemini-3.5-flash,gemini-4-hydrogen" + ("" if STRICT else ",gemini-3.1-flash-lite,gemini-2.5-flash-lite")).split(",") if m.strip()]
 
 _ZERO_RE = re.compile("(?<=[\u1000-\u1021\u102b-\u103e])\u1040|\u1040(?=[\u1000-\u1021\u102b-\u103e])")
 _MARKS_RE = re.compile("[\u102b-\u102f\u1030\u1031\u103b-\u103e]{2,}")

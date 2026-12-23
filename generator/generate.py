@@ -17,6 +17,7 @@ import base64
 import datetime as dt
 import json
 import os
+import time
 import random
 import re
 import subprocess
@@ -185,8 +186,11 @@ def cf_text(system, user, model):
 
 # ---- Gemini (Personal-News-App ထဲကလိုပဲ) - မြန်မာစာ ပိုကောင်း
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+# STRICT: GEMINI_KEY ရှိရင် ဒီ "အရည်အသွေးကောင်း" model တွေနဲ့ပဲ ထုတ်၊ မရရင် ဘာမှမထုတ်ဘဲ နောက်တစ်ကြိမ် (cron) ကို စောင့်
+# (အားနည်းတဲ့ model နဲ့ ဟာသညံ့ထုတ်ပြီး ပုံ quota မဖြုန်းအောင်)။ STRICT=0 ဆိုရင် အရင်လို fallback တွေအကုန်သုံး။
+STRICT = os.environ.get("GEMINI_STRICT", "1") != "0"
 GEMINI_MODELS = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or
-    "gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m.strip()]
+    "gemini-3.8-flash,gemini-3.5-flash" + ("" if STRICT else ",gemini-3.1-flash-lite,gemini-2.5-flash-lite")).split(",") if m.strip()]
 
 _ZERO_RE = re.compile("(?<=[\u1000-\u1021\u102b-\u103e])\u1040|\u1040(?=[\u1000-\u1021\u102b-\u103e])")
 _MARKS_RE = re.compile("[\u102b-\u102f\u1030\u1031\u103b-\u103e]{2,}")
@@ -319,6 +323,10 @@ def build_extras(kind, st):
     return extras
 
 
+class Deferred(Exception):
+    """ကောင်းတဲ့ model မရလို့ ဒီတစ်ခါ မထုတ်ဘဲ နောက်ကြိမ်စောင့်။"""
+
+
 def ai_idea(kind, chars, extras):
     """New idea from the text model, or None on any failure (we then use the pool)."""
     names = ", ".join(c["name"] for c in chars["characters"].values())
@@ -345,10 +353,22 @@ def ai_idea(kind, chars, extras):
     if extras.get("rules"):
         system += " Rules you MUST follow: " + " | ".join(extras["rules"]) + "."
     system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural, casual spoken Burmese that people really say, light and genuinely funny, not bookish or formal; no spelling mistakes. Use Western digits 0-9 only, never the Myanmar digit zero as the letter wa."
-    chain = [("gemini", m) for m in (GEMINI_MODELS if GEMINI_KEY else [])] + [("cf", m) for m in TEXT_MODELS]
+    strict = bool(GEMINI_KEY) and STRICT
+    chain = [("gemini", m) for m in (GEMINI_MODELS if GEMINI_KEY else [])] + ([] if strict else [("cf", m) for m in TEXT_MODELS])
     for kind_api, model in chain:
         try:
-            raw = gemini_text(system, task, model) if kind_api == "gemini" else cf_text(system, task, model)
+            raw = None
+            for attempt in range(3):  # 503 / timeout လို ယာယီပြဿနာကို ၃ ကြိမ်အထိ ပြန်စမ်း
+                try:
+                    raw = gemini_text(system, task, model) if kind_api == "gemini" else cf_text(system, task, model)
+                    break
+                except Exception as te:  # noqa: BLE001
+                    msg = str(te)
+                    transient = any(x in msg for x in ("HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "timed out"))
+                    if not transient or attempt == 2:
+                        raise
+                    print(f"[warn] {model} temporary error ({msg[:60]}), retry in 20s", file=sys.stderr)
+                    time.sleep(20)
             idea = extract_json(raw)
             for k in ("title", "caption", "image_text", "meaning"):
                 if k in idea:
@@ -365,6 +385,8 @@ def ai_idea(kind, chars, extras):
             return idea
         except Exception as e:  # noqa: BLE001
             print(f"[warn] AI idea failed with {model}: {str(e)[:200]}", file=sys.stderr)
+    if strict:
+        raise Deferred("Gemini quality models unavailable")
     return None
 
 
@@ -526,12 +548,17 @@ def main():
     chars = load_json("characters.json")
     manifest = load_manifest()
     if args.slot:
-        generate_one(args.slot, None, args.dry_run, chars, manifest)
+        try:
+            generate_one(args.slot, None, args.dry_run, chars, manifest)
+        except Deferred as d:
+            print(f"[defer] {d} - nothing generated, no image quota used")
         return
     failed = False
     for e in due_entries():
         try:
             generate_one(e.get("type", "random"), e, args.dry_run, chars, manifest)
+        except Deferred as d:
+            print(f"[defer] entry {e['id']}: {d} - will retry on next run, no image quota used")
         except Exception as ex:  # noqa: BLE001
             failed = True
             print(f"[error] entry {e['id']} failed: {ex}", file=sys.stderr)

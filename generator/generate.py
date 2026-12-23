@@ -135,7 +135,7 @@ def cf_text(system, user, model):
 # ---- Gemini (Personal-News-App ထဲကလိုပဲ) - မြန်မာစာ ပိုကောင်း
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODELS = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or
-    "gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m.strip()]
+    "gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m.strip()]
 
 _ZERO_RE = re.compile("(?<=[\u1000-\u1021\u102b-\u103e])\u1040|\u1040(?=[\u1000-\u1021\u102b-\u103e])")
 _MARKS_RE = re.compile("[\u102b-\u102f\u1030\u1031\u103b-\u103e]{2,}")
@@ -156,7 +156,7 @@ def gemini_text(system, user, model):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}}
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 1.2}}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
         "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY})
     try:
@@ -293,7 +293,7 @@ def ai_idea(kind, chars, extras):
               "'title', 'caption', 'image_text' and 'meaning' are in Burmese (Myanmar script), short and friendly; 'english' is English.")
     if extras.get("rules"):
         system += " Rules you MUST follow: " + " | ".join(extras["rules"]) + "."
-    system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural spoken Burmese, no spelling mistakes. Use Western digits 0-9 only, never the Myanmar digit zero as the letter wa."
+    system += " Write Burmese in standard Unicode (Pyidaungsu), NEVER Zawgyi. Natural, casual spoken Burmese that people really say, light and genuinely funny, not bookish or formal; no spelling mistakes. Use Western digits 0-9 only, never the Myanmar digit zero as the letter wa."
     chain = [("gemini", m) for m in (GEMINI_MODELS if GEMINI_KEY else [])] + [("cf", m) for m in TEXT_MODELS]
     for kind_api, model in chain:
         try:

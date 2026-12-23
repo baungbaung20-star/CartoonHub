@@ -2,6 +2,22 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-23-s1",
+      "idea_id": "j-wifi",
+      "schedule_id": "s1",
+      "scheduled_date": "2026-12-23",
+      "scheduled_time": "07:30",
+      "slot": "joke",
+      "type": "image",
+      "title": "Wi-Fi နှေးတဲ့နေ့",
+      "caption": "Wi-Fi နှေးတဲ့နေ့မှာ နှစ်ယောက်စလုံး ငြိမ်သွားတယ် 😭",
+      "hashtags": "#ကာတွန်း #ဟာသ #မြန်မာ",
+      "created": "2026-12-23T07:31:22+06:30",
+      "source": "pool",
+      "image_text": "Wi-Fi နှေးတဲ့နေ့",
+      "image": "2026/12/23/0731-s1.jpg"
+    },
+    {
       "id": "2026-12-23-s1797373206",
       "idea_id": "ai-202612230704",
       "schedule_id": "s1797373206",
@@ -332,5 +348,5 @@
       "image": "2026/12/15/1606-joke.jpg"
     }
   ],
-  "updated": "2026-12-23T07:04:23+06:30"
+  "updated": "2026-12-23T07:31:24+06:30"
 }

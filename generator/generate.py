@@ -104,15 +104,66 @@ def cf_post(model, payload):
         raise RuntimeError(f"Cloudflare {model} -> HTTP {e.code}: {e.read()[:300]!r}")
 
 
-def cf_image(prompt, out_path):
-    data = cf_post(IMAGE_MODEL, {"prompt": prompt, "steps": 6})
-    b64 = (data.get("result") or {}).get("image")
-    if not b64:
-        raise RuntimeError(f"No image in response: {str(data)[:300]}")
+def _save_img(b64, out_path):
     with open(out_path, "wb") as f:
         f.write(base64.b64decode(b64))
     from PIL import Image
     Image.open(out_path).convert("RGB").resize((768, 768)).save(out_path, quality=90)
+
+
+def cf_image_multiref(model, prompt, ref_path, out_path, w, h):
+    """flux-2 (multipart + reference image)။ ဇာတ်ကောင် ပုံစံ/အရွယ်အစား တည်ငြိမ်စေ။"""
+    acct = os.environ["CF_ACCOUNT_ID"]
+    token = os.environ["CF_API_TOKEN"]
+    boundary = "----ch" + os.urandom(8).hex()
+    parts = []
+
+    def field(name, value):
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
+
+    if ref_path and os.path.exists(ref_path):
+        prompt = ("Keep the two characters from the reference image exactly: same faces, outfits, colors, proportions and relative size. " + prompt)
+    field("prompt", prompt)
+    field("width", w)
+    field("height", h)
+    if ref_path and os.path.exists(ref_path):
+        with open(ref_path, "rb") as f:
+            img = f.read()
+        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="input_image_0"; filename="ref.jpg"\r\n'
+                      f'Content-Type: image/jpeg\r\n\r\n').encode() + img + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{model}", data=b"".join(parts),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            data = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Cloudflare {model} -> HTTP {e.code}: {e.read()[:300]!r}")
+    b64 = (data.get("result") or {}).get("image")
+    if not b64:
+        raise RuntimeError(f"No image in response: {str(data)[:300]}")
+    _save_img(b64, out_path)
+
+
+def cf_image(prompt, out_path, chars=None):
+    cfg = (chars or {}).get("image") or {}
+    model = os.environ.get("CF_IMAGE_MODEL") or cfg.get("model") or IMAGE_MODEL
+    if "flux-2" in model:
+        try:
+            ref = os.path.join(ROOT, cfg.get("reference", "")) if cfg.get("reference") else None
+            cf_image_multiref(model, prompt, ref, out_path, cfg.get("width", 768), cfg.get("height", 768))
+            print(f"[info] image from {model}")
+            return
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] {model} failed: {e}; falling back")
+            model = cfg.get("fallback") or IMAGE_MODEL
+    data = cf_post(model, {"prompt": prompt, "steps": 6})
+    b64 = (data.get("result") or {}).get("image")
+    if not b64:
+        raise RuntimeError(f"No image in response: {str(data)[:300]}")
+    _save_img(b64, out_path)
+    print(f"[info] image from {model}")
 
 
 def cf_text(system, user, model):
@@ -324,7 +375,7 @@ def build_prompt(chars, scene):
     bg = chars.get("background") or {}
     bg_txt = f" Background: {bg['hint']}" if bg.get("mode", "scene") == "scene" and bg.get("hint") else ""
     return (f"{scene}. Characters: {c['man']['prompt']}; and {c['astro']['prompt']}. "
-            f"Style: {chars['style']}.{bg_txt} {chars['negative_note']}")
+            f"Style: {chars['style']}.{bg_txt} {chars.get('size_note', '')} {chars['negative_note']}")
 
 
 def make_placeholder(path, label, seed):
@@ -341,7 +392,7 @@ def render_image(chars, scene, path, dry, label=""):
     if dry:
         make_placeholder(path, label or scene[:60], scene)
     else:
-        cf_image(build_prompt(chars, scene), path)
+        cf_image(build_prompt(chars, scene), path, chars)
 
 
 def add_text(path, kind, idea, entry):

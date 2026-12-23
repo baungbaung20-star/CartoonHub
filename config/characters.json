@@ -29,5 +29,14 @@
     "mode": "scene",
     "note": "scene = AI ဇာတ်ကွက်အလိုက် နောက်ခံကို 100% ကိုင်တွယ်။ နောက်ပိုင်း category/input ထည့်ချင်ရင် mode ကို ပြောင်းပါ။",
     "hint": "Fully detailed environment and background that matches the story and the joke, in the same 3D clay vinyl style, background chosen freely by the scene."
-  }
+  },
+  "image": {
+    "model": "@cf/black-forest-labs/flux-2-klein-9b",
+    "fallback": "@cf/black-forest-labs/flux-1-schnell",
+    "reference": "config/ref/characters.jpg",
+    "width": 768,
+    "height": 768,
+    "note": "model ကို flux-1-schnell ပြောင်းရင် reference မသုံးဘဲ ပိုမြန်/ပိုသက်သာ။ flux-2-klein က reference ပုံနဲ့ ဇာတ်ကောင်ပုံစံ၊ အရွယ်အစား တည်ငြိမ်စေ။"
+  },
+  "size_note": "the young man and the astronaut are exactly the same height, standing side by side at equal size, same proportions as in the reference image"
 }
